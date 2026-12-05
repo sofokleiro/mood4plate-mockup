@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="en" id="html-root">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mood4Plate - AI Food Recommender</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' }</script>
+    <style>
+        body {
+            background-color: #e5e7eb;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        .phone-frame {
+            width: 100%;
+            max-width: 400px;
+            height: 820px;
+            max-height: 100dvh;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            border-radius: 44px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .screen {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        .filter-chip {
+            transition: all 0.15s;
+            cursor: pointer;
+        }
+
+        .filter-chip.selected {
+            background: #4f46e5 !important;
+            color: white !important;
+            border-color: #4f46e5 !important;
+        }
+        .back-button {
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.75rem;
+            background-color: #f3f4f6;
+            color: #4b5563;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .dark .back-button {
+            background-color: #1f2937;
+            color: #d1d5db;
+        }
+
+        .rating-star[data-selected="true"] {
+            color: #b45309;
+        }
+
+        .dark .rating-star[data-selected="true"] {
+            color: #fbbf24;
+        }
+
+        .calendar-month-button {
+            height: 2rem;
+            border-radius: 0.625rem;
+            color: #4338ca;
+            font-size: 1.25rem;
+            line-height: 1;
+        }
+
+        .calendar-month-button:hover:enabled {
+            background: #e0e7ff;
+        }
+
+        .calendar-month-button:disabled {
+            opacity: 0.4;
+        }
+
+        .calendar-day {
+            display: flex;
+            min-width: 0;
+            min-height: 2.75rem;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid transparent;
+            border-radius: 0.75rem;
+            font-size: 0.75rem;
+        }
+
+        .calendar-day[aria-current="date"] {
+            border-color: #818cf8;
+            font-weight: 700;
+        }
+
+        button.calendar-day:hover,
+        .calendar-day[aria-expanded="true"] {
+            background: #eef2ff;
+        }
+
+        .dark .calendar-day[aria-expanded="true"],
+        .dark button.calendar-day:hover,
+        .dark .calendar-month-button:hover:enabled {
+            background: #3730a3;
+        }
+
+        .dark .calendar-month-button {
+            color: #c7d2fe;
+        }
+    </style>
+</head>
+
+<body class="transition-colors duration-300">
+
+    <div
+        class="phone-frame bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 border-8 border-gray-800 dark:border-gray-700">
+
+        <!-- Global Header -->
+        <div class="px-4 pt-5 pb-2 flex flex-wrap justify-between gap-2 items-center flex-shrink-0">
+            <button onclick="openFavorites()"
+                class="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 font-semibold text-xs hover:scale-105 transition-transform">
+                <span aria-hidden="true">❤️</span><span>Saved</span>
+            </button>
+            <div class="flex items-center gap-2">
+                <button id="open-calendar" type="button"
+                    class="px-3 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-semibold text-xs hover:bg-indigo-100 dark:hover:bg-gray-800 transition-colors">
+                    Calendar
+                </button>
+                <button id="open-account" type="button"
+                    class="px-3 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-semibold text-xs hover:bg-indigo-100 dark:hover:bg-gray-800 transition-colors">
+                    Account
+                </button>
+                <button onclick="toggleDarkMode()" aria-label="Toggle dark mode"
+                    class="p-2 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:scale-105 transition-transform">
+                    <span id="theme-icon">🌙</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ── SCREEN 1: Mood Selection ───────────────────────────────────── -->
+        <div id="screen-home" class="screen active p-6 pt-2">
+            <span
+                class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-3 py-1 rounded-full inline-block mb-2">AI
+                Recommender</span>
+            <h1 class="text-2xl font-extrabold tracking-tight mb-1">How are you feeling today?</h1>
+            <p class="text-gray-500 dark:text-gray-400 text-xs mb-4">Pick your mood and let our AI find the perfect dish
+                for you.</p>
+
+            <button type="button" onclick="surpriseMe()"
+                class="mb-4 shrink-0 w-full rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-700 transition-colors">
+                <span aria-hidden="true">✨</span> Surprise Me
+            </button>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="selectMood('happy')"
+                    class="p-3 bg-yellow-50 dark:bg-gray-800/60 border-2 border-yellow-100 dark:border-gray-700 rounded-2xl flex flex-col items-center hover:border-yellow-400 dark:hover:border-indigo-500 transition-all text-center group">
+                    <span class="text-3xl mb-1 group-hover:scale-110 transition-transform">😄</span>
+                    <span class="font-bold text-xs">Happy</span>
+                    <span class="text-[10px] text-gray-400 mt-0.5">Indulgent & colourful</span>
+                </button>
+                <button onclick="selectMood('lazy')"
+                    class="p-3 bg-blue-50 dark:bg-gray-800/60 border-2 border-blue-100 dark:border-gray-700 rounded-2xl flex flex-col items-center hover:border-blue-400 dark:hover:border-indigo-500 transition-all text-center group">
+                    <span class="text-3xl mb-1 group-hover:scale-110 transition-transform">😴</span>
+                    <span class="font-bold text-xs">Lazy</span>
+                    <span class="text-[10px] text-gray-400 mt-0.5">Quick & effortless</span>
+                </button>
+                <button onclick="selectMood('fatigued')"
+                    class="p-3 bg-purple-50 dark:bg-gray-800/60 border-2 border-purple-100 dark:border-gray-700 rounded-2xl flex flex-col items-center hover:border-purple-400 dark:hover:border-indigo-500 transition-all text-center group">
+                    <span class="text-3xl mb-1 group-hover:scale-110 transition-transform">🔋</span>
+                    <span class="font-bold text-xs">Fatigued</span>
+                    <span class="text-[10px] text-gray-400 mt-0.5">Energising & balanced</span>
+                </button>
+                <button onclick="selectMood('stressed')"
+                    class="p-3 bg-teal-50 dark:bg-gray-800/60 border-2 border-teal-100 dark:border-gray-700 rounded-2xl flex flex-col items-center hover:border-teal-400 dark:hover:border-indigo-500 transition-all text-center group">
+                    <span class="text-3xl mb-1 group-hover:scale-110 transition-transform">😰</span>
+                    <span class="font-bold text-xs">Stressed</span>
+                    <span class="text-[10px] text-gray-400 mt-0.5">Warm & comforting</span>
+                </button>
+                <button onclick="selectMood('nostalgic')"
+                    class="p-3 bg-amber-50 dark:bg-gray-800/60 border-2 border-amber-100 dark:border-gray-700 rounded-2xl flex flex-col items-center hover:border-amber-400 dark:hover:border-indigo-500 transition-all text-center group">
+                    <span class="text-3xl mb-1 group-hover:scale-110 transition-transform">🏡</span>
+                    <span class="font-bold text-xs">Nostalgic</span>
+                    <span class="text-[10px] text-gray-400 mt-0.5">Homemade & familiar</span>
+                </button>
+                <button onclick="selectMood('romantic')"
+                    class="p-3 bg-rose-50 dark:bg-gray-800/60 border-2 border-rose-100 dark:border-gray-700 rounded-2xl flex flex-col items-center hover:border-rose-400 dark:hover:border-indigo-500 transition-all text-center group">
+                    <span class="text-3xl mb-1 group-hover:scale-110 transition-transform">🕯️</span>
+                    <span class="font-bold text-xs">Romantic</span>
+                    <span class="text-[10px] text-gray-400 mt-0.5">Elegant & intimate</span>
+                </button>
+                <button onclick="selectMood('cozy')"
+                    class="p-3 bg-orange-50 dark:bg-gray-800/60 border-2 border-orange-100 dark:border-gray-700 rounded-2xl flex flex-col items-center hover:border-orange-400 dark:hover:border-indigo-500 transition-all text-center group">
+                    <span class="text-3xl mb-1 group-hover:scale-110 transition-transform">🛋️</span>
+                    <span class="font-bold text-xs">Cozy</span>
+                    <span class="text-[10px] text-gray-400 mt-0.5">Warm & homely</span>
+                </button>
+                <button onclick="selectMood('angry')"
+                    class="p-3 bg-red-50 dark:bg-gray-800/60 border-2 border-red-100 dark:border-gray-700 rounded-2xl flex flex-col items-center hover:border-red-400 dark:hover:border-indigo-500 transition-all text-center group">
+                    <span class="text-3xl mb-1 group-hover:scale-110 transition-transform">😤</span>
+                    <span class="font-bold text-xs">Angry</span>
+                    <span class="text-[10px] text-gray-400 mt-0.5">Bold & intense</span>
+                </button>
+            </div>
+
+        </div>
+
+        <!-- ── SCREEN 2: Filters ──────────────────────────────────────────── -->
+        <div id="screen-filters" class="screen p-6 pt-2">
+            <div class="flex items-center mb-5">
+                <button onclick="goToHome()"
+                    class="text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-xl hover:bg-gray-200 transition-colors mr-3 flex-shrink-0">←
+                    Back</button>
+                <div>
+                    <div class="text-xs text-gray-400">Mood: <span id="filter-mood-label"
+                            class="font-semibold text-indigo-600 dark:text-indigo-400"></span></div>
+                    <h2 class="text-base font-extrabold leading-tight">Refine your match</h2>
+                </div>
+            </div>
+
+            <!-- Dietary Preferences -->
+            <div class="mb-4">
+                <span class="text-xs font-bold uppercase tracking-wider text-gray-400 block mb-2">🥦 Dietary Preferences
+                    <span class="font-normal normal-case text-gray-300">(multi-select)</span></span>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="toggleMulti('dietary','vegan',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">🌱
+                        Vegan</button>
+                    <button onclick="toggleMulti('dietary','vegetarian',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">🥕
+                        Vegetarian</button>
+                    <button onclick="toggleMulti('dietary','high-protein',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">💪
+                        High Protein</button>
+                    <button onclick="toggleMulti('dietary','gluten-free',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">🌾
+                        Gluten Free</button>
+                </div>
+            </div>
+
+            <!-- Preparation -->
+            <div class="mb-4">
+                <span class="text-xs font-bold uppercase tracking-wider text-gray-400 block mb-2">⏱ Preparation <span
+                        class="font-normal normal-case text-gray-300">(multi-select)</span></span>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="toggleMulti('prep','under-30',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">⚡
+                        Under 30 mins</button>
+                    <button onclick="toggleMulti('prep','easy',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">👌
+                        Easy to Cook</button>
+                    <button onclick="toggleMulti('prep','no-cooking',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">🥶
+                        No Cooking</button>
+                    <button onclick="toggleMulti('prep','budget',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">💰
+                        Budget Friendly</button>
+                </div>
+            </div>
+
+            <!-- Meal Type (single select) -->
+            <div class="mb-5">
+                <span class="text-xs font-bold uppercase tracking-wider text-gray-400 block mb-2">🍽 Meal Type <span
+                        class="font-normal normal-case text-gray-300">(pick one)</span></span>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="toggleSingle('breakfast',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">🌅
+                        Breakfast</button>
+                    <button onclick="toggleSingle('main',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">🍽
+                        Main Course</button>
+                    <button onclick="toggleSingle('dessert',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">🍮
+                        Dessert</button>
+                    <button onclick="toggleSingle('snack',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">🍿
+                        Snack</button>
+                    <button onclick="toggleSingle('drink',this)"
+                        class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-transparent">🥤
+                        Drink</button>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="space-y-2.5 mt-auto">
+                <button onclick="getRecommendation(false)"
+                    class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-indigo-600/25 transition-all text-sm">
+                    🎯 Find My Match
+                </button>
+                <button onclick="getRecommendation(true)"
+                    class="w-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold py-3 rounded-2xl hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors text-sm">
+                    Skip Filters & Surprise Me ✨
+                </button>
+            </div>
+        </div>
+
+        <!-- ── SCREEN 3: Loading ───────────────────────────────────────────── -->
+        <div id="screen-loading" class="screen items-center justify-center p-6 text-center">
+            <div class="animate-spin rounded-full h-14 w-14 border-b-4 border-indigo-600 mb-6"></div>
+            <h2 id="loading-title" class="text-lg font-bold mb-2"></h2>
+            <p id="loading-note" class="text-xs text-gray-500 dark:text-gray-400">Checking your filters.</p>
+        </div>
+
+        <!-- ── SCREEN 4: Result ───────────────────────────────────────────── -->
+        <div id="screen-result" class="screen p-6 pt-2">
+            <div class="flex justify-between items-center mb-4">
+                <button onclick="backFromResult()"
+                    class="text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-xl hover:bg-gray-200 transition-colors">←
+                    Back</button>
+                <div class="flex items-center space-x-2">
+                    <span
+                        id="result-match" class="text-xs font-bold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-950 px-2.5 py-1 rounded-full">98%
+                        Match</span>
+                    <button id="result-heart" onclick="toggleFavorite(currentRecipe)"
+                        aria-label="Save recipe" aria-pressed="false"
+                        class="p-2 rounded-full bg-gray-100 dark:bg-gray-800 hover:text-red-500 transition-colors">
+                        <span aria-hidden="true" class="text-base">🤍</span>
+                    </button>
+                </div>
+            </div>
+
+            <div
+                class="bg-gray-100 dark:bg-gray-800 rounded-3xl h-36 mb-4 flex items-center justify-center shadow-inner">
+                <span id="result-emoji" class="text-6xl">🍝</span>
+            </div>
+
+            <h2 id="result-title" tabindex="-1" class="text-2xl font-extrabold mb-1">Creamy Truffle Pasta</h2>
+            <p id="result-desc" class="text-gray-500 dark:text-gray-400 text-sm mb-3">Rich, comforting carbs and earthy
+                truffle to elevate your evening.</p>
+
+            <div
+                id="result-reason-panel" class="bg-indigo-50 dark:bg-gray-800/80 border border-indigo-100 dark:border-gray-700 p-3.5 rounded-2xl mb-4">
+                <div class="text-[11px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wide mb-1">🤖
+                    Why this recommendation?</div>
+                <p id="result-reason" class="text-xs text-indigo-900 dark:text-indigo-200 leading-relaxed">Based on your
+                    mood and selected filters, our model found the highest affinity match in our recipe database.</p>
+            </div>
+
+            <div class="space-y-2.5 mt-auto">
+                <button onclick="openRecipe(currentRecipe)"
+                    class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-indigo-600/25 transition-all text-sm">
+                    View Full Recipe & Instructions
+                </button>
+                <button id="retry-recommendation" onclick="retryRecommendation()"
+                    class="w-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold py-3 rounded-2xl hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors text-sm">
+                    Try Another Match
+                </button>
+            </div>
+        </div>
+
+        <!-- Favorites -->
+        <div id="screen-favorites" class="screen p-6 pt-2">
+            <div class="flex items-center gap-3 mb-5">
+                <button type="button" id="favorites-back" class="back-button">← Back</button>
+                <h2 id="favorites-heading" tabindex="-1" class="text-xl font-extrabold">Saved Recipes</h2>
+            </div>
+            <ul id="favorites-list" class="space-y-2"></ul>
+        </div>
+
+        <!-- Full recipe -->
+        <div id="screen-recipe" class="screen p-6 pt-2">
+            <div class="sticky top-0 z-10 flex items-center justify-between bg-white dark:bg-gray-900 pb-2 mb-3">
+                <button type="button" id="recipe-back" class="back-button">← Back</button>
+                <button type="button" id="recipe-heart" aria-label="Save recipe" aria-pressed="false"
+                    class="rounded-full bg-gray-100 dark:bg-gray-800 p-2"><span aria-hidden="true">🤍</span></button>
+            </div>
+            <h2 id="recipe-heading" tabindex="-1" class="mb-4 text-2xl font-extrabold"></h2>
+            <div class="mb-5 flex items-center justify-between rounded-2xl bg-indigo-50 dark:bg-gray-800 px-4 py-3">
+                <label for="recipe-servings" class="text-sm font-semibold">Servings</label>
+                <select id="recipe-servings"
+                    class="rounded-lg border border-indigo-100 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-sm">
+                    <option value="1">1 person</option>
+                    <option value="2" selected>2 people</option>
+                </select>
+            </div>
+            <section class="mb-5 rounded-2xl border border-indigo-100 dark:border-gray-700 px-3 py-3" aria-labelledby="nutrition-heading">
+                <div class="flex flex-wrap items-baseline justify-between gap-x-2 mb-2">
+                    <h3 id="nutrition-heading" class="text-sm font-bold">Estimated nutrition</h3>
+                    <span id="nutrition-servings" class="text-xs text-gray-500 dark:text-gray-400"></span>
+                </div>
+                <dl class="grid grid-cols-3 gap-1.5 text-center">
+                    <div class="rounded-xl bg-indigo-50 dark:bg-gray-800 px-1 py-2">
+                        <dt class="text-xs text-gray-600 dark:text-gray-400">Protein</dt>
+                        <dd id="nutrition-protein" class="text-sm font-bold text-indigo-800 dark:text-indigo-200"></dd>
+                    </div>
+                    <div class="rounded-xl bg-indigo-50 dark:bg-gray-800 px-1 py-2">
+                        <dt class="text-xs text-gray-600 dark:text-gray-400">Carbs</dt>
+                        <dd id="nutrition-carbs" class="text-sm font-bold text-indigo-800 dark:text-indigo-200"></dd>
+                    </div>
+                    <div class="rounded-xl bg-indigo-50 dark:bg-gray-800 px-1 py-2">
+                        <dt class="text-xs text-gray-600 dark:text-gray-400">Calories</dt>
+                        <dd id="nutrition-calories" class="text-sm font-bold text-indigo-800 dark:text-indigo-200"></dd>
+                    </div>
+                </dl>
+            </section>
+            <h3 class="mb-2 font-bold">Ingredients</h3>
+            <ul id="recipe-amounts" class="mb-5 divide-y divide-gray-100 dark:divide-gray-700 text-sm"></ul>
+            <h3 class="mb-2 font-bold">Instructions</h3>
+            <ol id="recipe-steps" class="list-decimal space-y-2 pl-5 text-sm leading-relaxed"></ol>
+            <section class="mt-5 rounded-2xl border border-amber-100 bg-amber-50 dark:border-gray-700 dark:bg-gray-800 px-4 py-3">
+                <h3 id="rating-heading" class="text-sm font-bold">Rate Recipe</h3>
+                <div id="recipe-rating" role="radiogroup" aria-labelledby="rating-heading"
+                    class="flex flex-wrap gap-1 my-1"></div>
+                <p id="rating-status" role="status" class="text-xs text-gray-600 dark:text-gray-300"></p>
+            </section>
+            <form id="recipe-calendar-form" class="mt-3 rounded-2xl border border-indigo-100 bg-indigo-50 dark:border-gray-700 dark:bg-gray-800 px-4 py-3" novalidate>
+                <label for="recipe-cooked-date" class="block mb-2 text-sm font-bold">Cooked on</label>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input id="recipe-cooked-date" type="date" required aria-describedby="recipe-calendar-status"
+                        class="flex-1 min-w-0 px-2 py-2 rounded-xl border border-indigo-200 bg-white dark:border-gray-600 dark:bg-gray-900 text-xs">
+                    <button id="log-recipe-button" type="submit"
+                        class="rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:bg-indigo-100 disabled:text-indigo-700 dark:disabled:bg-gray-700 dark:disabled:text-indigo-200">
+                        Add to Calendar
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-baseline justify-between gap-x-2">
+                    <p id="recipe-calendar-status" role="status" class="text-xs text-indigo-800 dark:text-indigo-200 empty:hidden mt-2"></p>
+                    <button id="open-cooked-day" type="button" hidden
+                        class="mt-2 rounded text-xs font-semibold text-indigo-700 dark:text-indigo-300 underline underline-offset-2">View day</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Cooking calendar -->
+        <div id="screen-calendar" class="screen px-4 pb-5 pt-2">
+            <div class="flex items-center gap-3 px-2 mb-4">
+                <button type="button" id="calendar-back" class="back-button">← Back</button>
+                <h2 id="calendar-heading" tabindex="-1" class="text-xl font-extrabold">Calendar</h2>
+            </div>
+            <section class="shrink-0 rounded-2xl border border-indigo-100 bg-white dark:border-gray-700 dark:bg-gray-800/50 overflow-hidden" aria-labelledby="calendar-month">
+                <div class="grid grid-cols-[2rem_1fr_2rem] items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-gray-800">
+                    <button id="calendar-previous-month" type="button" aria-label="Previous month"
+                        class="calendar-month-button"><span aria-hidden="true">‹</span></button>
+                    <h3 id="calendar-month" aria-live="polite" class="text-center text-sm font-extrabold"></h3>
+                    <button id="calendar-next-month" type="button" aria-label="Next month"
+                        class="calendar-month-button"><span aria-hidden="true">›</span></button>
+                </div>
+                <div class="px-2 pt-2 pb-1">
+                    <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-gray-500 dark:text-gray-400 py-2" aria-hidden="true">
+                        <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+                    </div>
+                    <div id="calendar-weeks" class="space-y-1"></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Account -->
+        <div id="screen-account" class="screen p-6 pt-2">
+            <div class="flex items-center gap-3 mb-5">
+                <button type="button" id="account-back" class="back-button">← Back</button>
+                <h2 id="account-heading" tabindex="-1" class="text-xl font-extrabold">Account</h2>
+            </div>
+            <div class="mb-6 p-4 rounded-2xl bg-indigo-50 dark:bg-gray-800">
+                <div id="username-summary">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Username</p>
+                            <p id="saved-username" class="mt-1 break-words text-lg font-extrabold"></p>
+                        </div>
+                        <button id="edit-username" type="button" aria-label="Edit username"
+                            class="shrink-0 rounded-xl border border-indigo-200 dark:border-gray-600 px-3 py-2 text-sm font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-gray-700">
+                            Edit
+                        </button>
+                    </div>
+                </div>
+                <form id="account-form" hidden novalidate>
+                    <label for="account-username" class="block mb-2 text-sm font-bold">Username</label>
+                    <input id="account-username" name="username" type="text" maxlength="24" required autocomplete="off"
+                        aria-describedby="username-status"
+                        class="w-full px-3 py-2 rounded-xl border border-indigo-100 dark:border-gray-600 bg-white dark:bg-gray-900 text-sm">
+                    <div class="mt-3 flex justify-end gap-2">
+                        <button id="cancel-username" type="button"
+                            class="rounded-xl px-3 py-2 text-sm font-semibold hover:bg-indigo-100 dark:hover:bg-gray-700">Cancel</button>
+                        <button type="submit"
+                            class="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 text-sm font-bold">Save</button>
+                    </div>
+                </form>
+                <p id="username-status" role="status" class="text-xs text-indigo-800 dark:text-indigo-200 empty:hidden mt-2"></p>
+            </div>
+            <section class="mb-6" aria-labelledby="account-favorites-heading">
+                <h3 id="account-favorites-heading" class="mb-2 font-bold">Favorites</h3>
+                <ul id="account-favorites" class="space-y-2"></ul>
+            </section>
+            <section aria-labelledby="account-ratings-heading">
+                <h3 id="account-ratings-heading" class="mb-2 font-bold">Recently Rated Recipes</h3>
+                <ul id="account-ratings" class="space-y-2"></ul>
+            </section>
+        </div>
+
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" role="status"
+        class="fixed bottom-8 bg-gray-900 text-white dark:bg-white dark:text-gray-900 px-4 py-2.5 rounded-xl shadow-xl text-xs font-medium opacity-0 translate-y-4 transition-all pointer-events-none">
+    </div>
+
+<script type="text/plain" id="mood4plate-recipe-data">
+Loaded Nachos Platter|100 g=Gluten-free corn chips;120 g=Drained black beans;80 g=Vegetarian cheddar;60 g=Tomato salsa;1=Avocado;0.5=Lime;2 tbsp=Sour cream|Heat the oven to 200°C. Spread the chips on a tray and scatter over the beans and grated cheddar.;Bake for 6–8 minutes until the cheese melts. Dice the avocado and toss it with the lime juice.;Top the warm nachos with avocado, salsa and sour cream.|20,54,635
+Margherita Pizza|250 g=Pizza dough;10 g=Flour for dusting;75 g=Tomato passata;125 g=Vegetarian mozzarella;8=Basil leaves;2 tsp=Olive oil;0.25 tsp=Fine salt|Heat the oven and a heavy baking tray to 240°C. Drain and tear the mozzarella.;Stretch the dough on a floured surface to about 18 cm for one person or 25 cm for two. Top with salted passata, mozzarella and oil.;Transfer to the tray and bake for 10–13 minutes until the rim is golden. Add basil before serving.|23,65,540
+Fluffy Pancakes|120 g=Plain flour;1.5 tsp=Baking powder;1 tbsp=Sugar;0.25 tsp=Salt;150 ml=Milk;50 g=Beaten egg;20 g=Butter;2 tbsp=Maple syrup|Mix the flour, baking powder, sugar and salt. Whisk the milk, egg and most of the butter, melted, in a separate bowl.;Stir the wet ingredients into the dry mixture just until combined. Grease a pan with the remaining butter.;Cook spoonfuls over medium heat for 2 minutes until bubbly, then flip and cook for 1–2 minutes. Serve with syrup.|12,69,450
+Ice Cream Sundae|200 g=Gluten-free vanilla ice cream;80 g=Strawberries;30 g=Gluten-free chocolate sauce;30 g=Whipped cream;20 g=Chopped toasted hazelnuts|Hull and slice the strawberries. Scoop ice cream into chilled bowls.;Top with berries, sauce, cream and hazelnuts. Serve immediately.|6,39,365
+Cheeseburger|300 g=Ground beef;2=Burger buns;40 g=Sliced cheddar;40 g=Sliced pickles;30 g=Lettuce;2 tbsp=Ketchup;1 tsp=Neutral oil;0.5 tsp=Salt;0.25 tsp=Pepper|Shape one patty per serving and season both sides. Split and toast the buns.;Heat the oil over medium-high heat and cook the patties for about 3–5 minutes per side, until the centre reaches 71°C. Add cheese for the final minute.;Spread ketchup on the buns, then add lettuce, patties and pickles.|39,34,595
+Belgian Waffles|120 g=Plain flour;1.5 tsp=Baking powder;1 tbsp=Sugar;0.25 tsp=Salt;160 ml=Milk;50 g=Beaten egg;25 g=Melted butter;80 g=Mixed berries;40 g=Whipped cream|Preheat a waffle iron. Mix the flour, baking powder, sugar and salt.;Whisk the milk, egg and butter separately and stir into the flour mixture.;Cook batter in the iron for 3–5 minutes per batch until golden. Serve with berries and cream.|13,61,510
+Fruit Smoothie|150 g=Frozen strawberries;1=Banana;200 ml=Orange juice;80 g=Unsweetened soy yogurt|Peel and slice the banana. Pour juice and yogurt into the blender and add the fruit.;Blend for 30–60 seconds until smooth. Serve cold.|3,29,140
+Chocolate Brownie|70 g=Dark chocolate;45 g=Butter;55 g=Sugar;50 g=Beaten egg;25 g=Plain flour;8 g=Cocoa powder;0.125 tsp=Salt|Heat the oven to 170°C. Line a small baking dish or use one ramekin per person.;Melt chocolate and butter together. Whisk in the sugar and egg, then fold in flour, cocoa and salt.;Bake for 16–20 minutes until a skewer comes out with moist crumbs. Cool 10 minutes before slicing.|8,57,570
+Classic BLT Sandwich|4=Bread slices;6=Fully cooked bacon slices;1=Tomato;4=Lettuce leaves;2 tbsp=Mayonnaise|Slice the tomato and pat the tomato and lettuce dry.;Spread mayonnaise on the bread. Layer lettuce, ready-to-eat bacon and tomato, then close and slice.|16,34,400
+Instant Ramen Upgrade|2=Instant ramen packets with seasoning;2=Eggs;2=Spring onions;60 g=Baby spinach;800 ml=Water for ramen|Simmer eggs in a separate pan for 8 minutes. Cool, peel and halve.;Cook noodles in the measured water with the packet seasoning according to the packet. Stir in spinach for the last 30 seconds.;Serve noodles and broth topped with egg and sliced spring onion.|14,53,460
+Hummus & Veggie Wrap|2=Vegan flour tortillas;100 g=Hummus;80 g=Cucumber;60 g=Carrot;60 g=Red pepper;30 g=Baby spinach|Cut the cucumber, carrot and pepper into thin sticks.;Spread hummus over the tortillas. Add spinach and vegetables, fold in the sides, roll and slice.|11,46,310
+Quesadillas|2=Large flour tortillas;120 g=Vegetarian grated cheddar;100 g=Drained black beans;60 g=Red pepper;1 tsp=Neutral oil;50 g=Tomato salsa|Dice the pepper. Put cheese, beans and pepper on half of each tortilla and fold.;Heat the oil in a pan and cook for 2–3 minutes per side until crisp. Cut into wedges and serve with salsa.|24,47,530
+Avocado Toast|2=Vegan sourdough slices;1=Avocado;2 tsp=Lemon juice;1 tsp=Olive oil;0.25 tsp=Salt;0.125 tsp=Pepper|Toast the bread. Mash avocado with lemon juice, salt and pepper.;Spread over toast and drizzle with the oil.|6,32,270
+Yogurt & Granola Bowl|300 g=Greek yogurt;60 g=Certified gluten-free granola;100 g=Blueberries;2 tsp=Honey|Rinse and dry the berries. Spoon the yogurt into bowls.;Add granola, berries and honey just before serving.|16,38,300
+PB&J Sandwich|4=Vegan sandwich bread slices;50 g=Peanut butter;40 g=Strawberry jam|Spread peanut butter on one slice per person and jam on the remaining slices.;Press the halves together and slice diagonally.|12,46,360
+Banana Smoothie|2=Bananas;350 ml=Gluten-free soy milk;20 g=Peanut butter;0.25 tsp=Cinnamon|Peel and slice the bananas. Add milk, banana, peanut butter and cinnamon to a blender.;Blend for 45 seconds and serve cold.|10,31,220
+Chocolate Mousse Cup|160 g=Ready-made vegetarian gluten-free mousse;40 g=Whipped cream;10 g=Gluten-free dark chocolate;60 g=Raspberries|Spoon chilled mousse into cups. Wash the raspberries and shave the chocolate.;Top with whipped cream, raspberries and chocolate.|4,30,290
+Chicken & Rice Bowl|120 g=Dry basmati rice;260 g=Chicken breast;120 g=Broccoli florets;1 tbsp=Olive oil;1 tbsp=Gluten-free tamari;1 tbsp=Lemon juice;0.5 tsp=Garlic powder|Start cooking the rice according to the packet. Cube the chicken and toss with garlic powder.;Brown the chicken in oil for 5 minutes. Add broccoli and cook until the chicken reaches 74°C.;Stir in tamari and lemon juice and serve over the rice.|35,53,460
+Oatmeal with Banana|90 g=Certified gluten-free oats;350 ml=Gluten-free soy milk;30 g=Vegan gluten-free protein powder;1=Banana;1 tbsp=Peanut butter;0.5 tsp=Cinnamon|Reserve a little milk and simmer the rest with the oats and cinnamon for 5–7 minutes.;Whisk protein powder with reserved milk. Stir it and the peanut butter into the oats off the heat and top with sliced banana.|27,48,390
+Lentil Soup|150 g=Dry brown lentils;80 g=Onion;80 g=Carrot;2=Garlic cloves;150 g=Crushed tomatoes;650 ml=Gluten-free vegetable stock;1 tbsp=Olive oil;1=Bay leaf;1 tbsp=Lemon juice|Rinse lentils. Dice onion and carrot, mince garlic, then soften them in oil for 5 minutes.;Add lentils, tomatoes, stock and bay leaf. Simmer gently for 35–45 minutes until the lentils are tender.;Remove bay leaf and stir in lemon juice.|21,60,390
+Protein Fruit Smoothie|180 g=Frozen berries;1=Banana;350 ml=Gluten-free soy milk;45 g=Vegan gluten-free vanilla protein powder|Peel and slice the banana. Pour milk into a blender and add banana, berries and protein powder.;Blend for 45–60 seconds until smooth and serve.|24,28,245
+Greek Salad with Feta|250 g=Tomatoes;150 g=Cucumber;80 g=Vegetarian-rennet feta;40 g=Red onion;40 g=Kalamata olives;1 tbsp=Olive oil;2 tsp=Red wine vinegar;0.5 tsp=Oregano|Chop tomatoes and cucumber and thinly slice the onion.;Dress the vegetables and olives with oil and vinegar. Top with feta and oregano.|8,12,235
+Boiled Eggs & Toast|4=Eggs;4=Wholegrain bread slices;10 g=Butter;0.25 tsp=Salt;0.125 tsp=Pepper|Lower eggs into boiling water and simmer 8 minutes for just-set or 10 minutes for firm yolks.;Toast and butter the bread. Cool, peel and halve the eggs, then season and serve with the toast.|20,30,340
+Energy Granola Bar|60 g=Certified gluten-free oats;30 g=Chopped almonds;40 g=Peanut butter;30 g=Honey;20 g=Raisins|Mix the peanut butter and honey, then stir in oats, almonds and raisins.;Press tightly into a parchment-lined dish. Freeze for 15 minutes and cut into one bar per person.|13,47,395
+Chocolate Protein Pudding|320 g=Plain skyr;20 g=Gluten-free chocolate protein powder;12 g=Cocoa;2 tbsp=Maple syrup;30 ml=Milk|Whisk cocoa, protein powder, milk and syrup into a paste.;Stir the paste into the skyr. Spoon into cups and chill for 10 minutes.|26,25,215
+Chicken Noodle Soup|250 g=Chicken breast;80 g=Dry egg noodles;80 g=Carrot;60 g=Celery;70 g=Onion;750 ml=Chicken stock;1 tbsp=Olive oil;5 g=Parsley|Dice carrot, celery and onion. Soften in oil for 5 minutes.;Add stock and chicken and simmer for 14–18 minutes until the centre reaches 74°C. Lift out and shred the chicken.;Cook noodles in the stock according to the packet. Return the chicken and finish with chopped parsley.|37,39,435
+Vegetable Risotto|150 g=Arborio rice;100 g=Courgette;70 g=Frozen peas;50 g=Onion;600 ml=Gluten-free vegetable stock;1 tbsp=Olive oil;20 g=Butter;30 g=Grated vegetarian hard cheese|Warm the stock. Dice onion and courgette and soften in oil. Stir in rice for 1 minute.;Add the stock gradually, stirring as it absorbs. Cook for 18–22 minutes and add peas in the final 4 minutes.;Off the heat, stir in butter and cheese.|13,71,530
+Plain Oatmeal with Honey|90 g=Certified gluten-free oats;380 ml=Water;2 tbsp=Honey or maple syrup for a vegan serving;0.125 tsp=Salt|Bring water and salt to a simmer. Stir in the oats and cook for 5–7 minutes.;Spoon into bowls and drizzle with honey or maple syrup.|8,47,235
+Yogurt with Fruit|350 g=High-protein Greek yogurt;120 g=Strawberries;100 g=Blueberries;20 g=Chopped pistachios|Rinse berries and slice the strawberries.;Spoon yogurt into bowls and top with fruit and pistachios.|20,22,215
+Baked Potato with Cheese|2=Baking potatoes, about 250 g each;1 tsp=Olive oil;0.25 tsp=Salt;70 g=Vegetarian cheddar;60 g=Greek yogurt;5 g=Chives|Heat the oven to 220°C. Scrub and prick potatoes, then rub with oil and salt.;Bake 50–65 minutes until soft. Split and top with grated cheddar, then bake 3–5 minutes more.;Finish with yogurt and snipped chives.|16,45,375
+Chamomile Tea|2=Chamomile tea bags;450 ml=Hot water;2=Lemon slices|Cover the tea bags with freshly boiled water and steep 5 minutes.;Remove the bags and place a lemon slice in each mug.|0,0,2
+Banana & Peanut Butter|2=Bananas;50 g=Peanut butter;20 g=Roasted peanuts;0.25 tsp=Cinnamon|Peel and slice the bananas.;Spread with peanut butter and top with chopped peanuts and cinnamon.|10,34,310
+Warm Tomato Soup|400 g=Chopped tomatoes;70 g=Onion;2=Garlic cloves;250 ml=Gluten-free vegetable stock;1 tbsp=Olive oil;6=Basil leaves|Dice onion and mince garlic. Soften onion in oil for 5 minutes and add garlic for 30 seconds.;Add tomatoes and stock, simmer 15 minutes, then add basil and blend until smooth.|4,14,135
+Warm Rice Pudding|70 g=Short-grain rice;450 ml=Whole milk;30 g=Sugar;1 tsp=Vanilla extract;0.25 tsp=Cinnamon|Combine rice and milk and simmer gently for 30–40 minutes, stirring often, until the rice is tender.;Stir in sugar and vanilla. Rest 5 minutes and serve warm with cinnamon.|10,54,330
+Moussaka|350 g=Aubergine;250 g=Ground beef;80 g=Onion;1=Garlic clove;180 g=Crushed tomatoes;2 tbsp=Olive oil;0.25 tsp=Cinnamon;0.5 tsp=Salt;20 g=Butter;20 g=Flour;220 ml=Milk;25 g=Grated cheese;0.125 tsp=Nutmeg|Slice aubergine into 1 cm rounds, brush with half the oil and roast at 220°C for 20–25 minutes, turning once.;Soften diced onion and garlic in the remaining oil. Brown the beef, add tomatoes, cinnamon and salt and simmer 12 minutes.;Cook butter and flour for 1 minute. Whisk in milk and simmer until thick. Add nutmeg and half the cheese.;Layer aubergine, meat and béchamel in a small dish. Add the remaining cheese, bake at 190°C for 25–30 minutes and rest 10 minutes.|34,28,705
+Spaghetti Bolognese|160 g=Dry spaghetti;250 g=Ground beef;70 g=Onion;60 g=Carrot;50 g=Celery;1=Garlic clove;300 g=Crushed tomatoes;1 tbsp=Tomato paste;120 ml=Beef stock;1 tbsp=Olive oil;25 g=Parmesan|Finely dice the vegetables and soften in oil for 6–8 minutes. Add beef and brown it, breaking it up as it cooks.;Stir in tomato paste, tomatoes and stock. Simmer gently for 35–45 minutes.;Cook spaghetti according to the packet. Drain, toss with the sauce and add parmesan.|39,73,755
+Pastitsio|140 g=Dry penne;220 g=Ground beef;70 g=Onion;180 g=Crushed tomatoes;1 tbsp=Olive oil;0.25 tsp=Cinnamon;0.5 tsp=Salt;25 g=Butter;25 g=Flour;250 ml=Milk;40 g=Grated hard cheese;0.125 tsp=Nutmeg|Boil the pasta until just shy of al dente and drain. Soften chopped onion in oil and brown the beef. Add tomatoes, cinnamon and salt and simmer 12 minutes.;Cook butter and flour for 1 minute, then whisk in milk and simmer until thick. Stir in nutmeg and half the cheese.;Layer pasta, beef and béchamel, top with the remaining cheese and bake at 190°C for 25–30 minutes. Rest 10 minutes before slicing.|40,76,885
+Rice Pudding|70 g=Short-grain rice;450 ml=Whole milk;35 g=Sugar;1 tsp=Vanilla extract;0.5 tsp=Cinnamon|Simmer rice and milk gently for 30–40 minutes, stirring often, until creamy and tender.;Stir in sugar and vanilla. Divide into bowls, dust with cinnamon and chill for 2 hours or serve warm.|10,56,340
+Apple Pie|170 g=Vegetarian shortcrust pastry;240 g=Apples;25 g=Brown sugar;8 g=Flour;2 tsp=Lemon juice;0.5 tsp=Cinnamon;2 tsp=Milk|Heat the oven to 200°C. Use two thirds of the pastry to line a small pie dish or one ramekin per person.;Peel, core and slice apples. Toss with sugar, flour, lemon juice and cinnamon and add to the dish.;Cover with remaining pastry, seal, vent and brush with milk. Bake 28–35 minutes until golden.|6,66,520
+Homemade Meatballs|280 g=Ground beef;25 g=Beaten egg;20 g=Gluten-free breadcrumbs;60 g=Onion;1=Garlic clove;300 g=Passata;1 tbsp=Olive oil;0.5 tsp=Salt;1 tsp=Oregano|Combine beef, egg, breadcrumbs, half the grated onion, salt and half the oregano. Form small meatballs.;Brown them in half the oil, then set aside. Soften remaining onion and garlic in the remaining oil, then add passata and oregano.;Return meatballs to the sauce and simmer 15–18 minutes until the centres reach 71°C.|31,18,460
+Baklava|75 g=Phyllo;75 g=Walnuts;40 g=Melted butter;0.5 tsp=Cinnamon;40 g=Sugar;50 ml=Water;1 tbsp=Honey;1 tsp=Lemon juice|Heat the oven to 175°C. Chop walnuts and mix with cinnamon.;Brush each phyllo sheet with butter. Stack half in a small dish, add walnuts, then stack the rest on top. Score and bake for 25–32 minutes.;Simmer sugar, water, honey and lemon juice for 5 minutes. Cool, pour over hot pastry and let soak for 30 minutes.|9,54,615
+Galaktoboureko|75 g=Phyllo;35 g=Butter;250 ml=Milk;28 g=Fine semolina;50 g=Beaten egg;65 g=Sugar;0.5 tsp=Vanilla;50 ml=Water;2 tsp=Lemon juice|Simmer water, lemon juice and two thirds of the sugar for 5 minutes and let cool.;Heat milk with remaining sugar. Whisk in semolina and cook 3–4 minutes. Off the heat, stir a little hot mixture into the egg and whisk it back in with the vanilla.;Spread custard between two stacks of buttered phyllo. Bake at 175°C for 30–35 minutes, then pour over the cooled syrup and rest 30 minutes.|12,68,530
+Warm Milk with Honey|400 ml=Whole milk;2 tsp=Honey;0.25 tsp=Cinnamon|Heat milk in microwave-safe mugs in 30-second bursts, stirring in between.;Stir in honey and sprinkle with cinnamon.|7,15,145
+Homemade Spanakopita|100 g=Phyllo;250 g=Spinach;100 g=Vegetarian-rennet feta;50 g=Beaten egg;2=Spring onions;8 g=Dill;1.5 tbsp=Olive oil|Wilt the spinach, cool it and squeeze dry. Chop and mix with feta, egg, sliced spring onion and dill.;Brush phyllo sheets with oil and spread the filling between two stacks of sheets.;Score the top and bake at 190°C for 28–35 minutes until golden. Rest 5 minutes.|18,34,445
+French Toast|4=Thick bread slices;100 g=Beaten egg;80 ml=Milk;0.5 tsp=Cinnamon;15 g=Butter;2 tbsp=Maple syrup|Whisk egg, milk and cinnamon. Dip the bread on both sides and let excess drip off.;Fry in butter over medium heat for 2–3 minutes per side until cooked through. Serve with maple syrup.|15,54,410
+Mushroom Risotto|150 g=Arborio rice;220 g=Mushrooms;50 g=Shallot;600 ml=Gluten-free vegetable stock;1 tbsp=Olive oil;25 g=Butter;35 g=Grated vegetarian hard cheese;5 g=Parsley|Warm stock. Slice and brown the mushrooms in oil for 6–8 minutes. Set aside, then soften diced shallot in half the butter and stir in the rice.;Add stock a ladle at a time and stir for 18–22 minutes until creamy. Add mushrooms near the end.;Off the heat, fold in remaining butter, cheese and chopped parsley.|15,68,535
+Shrimp Linguine|160 g=Dry linguine;250 g=Peeled raw shrimp;25 g=Butter;1 tsp=Olive oil;2=Garlic cloves;1 tbsp=Lemon juice;8 g=Parsley;0.25 tsp=Salt|Boil linguine according to the packet and reserve a little pasta water. Pat shrimp dry and mince garlic.;Heat oil and half the butter. Season shrimp and cook 1–2 minutes per side until opaque, adding garlic for the last 30 seconds.;Toss in linguine, remaining butter, lemon juice and a splash of pasta water. Finish with parsley.|35,61,515
+Beef Steak|2=Beef steaks, about 160 g each;2 tsp=Neutral oil;0.5 tsp=Salt;0.25 tsp=Pepper;20 g=Butter;1=Garlic clove;2=Rosemary sprigs|Pat steaks dry and season. Heat oil in a heavy pan over medium-high heat.;Sear 2–4 minutes per side depending on thickness. Add butter, crushed garlic and rosemary, then baste until the centre reaches 63°C.;Rest for at least 3 minutes before slicing.|35,1,440
+Tiramisu|150 g=Mascarpone;100 ml=Whipping cream;20 g=Icing sugar;80 ml=Strong cooled coffee;70 g=Ladyfingers;2 tsp=Cocoa|Whip cream to soft peaks. Stir icing sugar into mascarpone and fold in whipped cream.;Dip ladyfingers briefly in coffee. Layer with the cream in small glasses and chill at least 4 hours. Dust with cocoa before serving.|9,41,675
+Chocolate Fondue|100 g=Gluten-free dark chocolate;80 ml=Whipping cream;180 g=Strawberries;1=Banana|Chop chocolate. Hull strawberries and cut banana into bite-sized pieces.;Heat cream until steaming, pour it over the chocolate and wait 2 minutes. Stir until smooth and serve with fruit for dipping.|6,47,520
+Caprese Salad|250 g=Tomatoes;125 g=Vegetarian mozzarella;10=Basil leaves;1 tbsp=Extra-virgin olive oil;0.25 tsp=Flaky salt;0.125 tsp=Pepper|Drain mozzarella and slice it and the tomatoes.;Alternate tomato, mozzarella and basil on a plate, then drizzle with oil and season.|12,7,240
+Sparkling Berry Mocktail|100 g=Raspberries;400 ml=Sparkling water;30 ml=Lime juice;2 tsp=Maple syrup;6=Mint leaves;120 g=Ice|Lightly crush berries, mint, syrup and lime juice in a jug.;Add ice and sparkling water. Stir gently and serve cold.|1,13,50
+Chocolate Lava Cake|75 g=Dark chocolate;50 g=Butter;100 g=Beaten egg;35 g=Sugar;15 g=Flour;1 tsp=Cocoa|Heat the oven to 190°C. Butter and dust one 150 ml ramekin per serving with cocoa.;Melt two thirds of the chocolate with the remaining butter. Whisk egg with sugar, then fold in chocolate and flour.;Pour into ramekins and press the remaining chocolate into the centres. Bake 12–15 minutes until the batter is set around the melted chocolate.|10,41,575
+Avocado & Smoked Salmon|160 g=Ready-to-eat smoked salmon;1=Avocado;100 g=Cucumber;1 tbsp=Lemon juice;1 tsp=Olive oil;5 g=Dill;0.125 tsp=Pepper|Thinly slice cucumber and avocado. Toss avocado with lemon juice.;Arrange vegetables and smoked salmon on plates. Finish with olive oil, chopped dill and pepper.|16,10,245
+Pumpkin Soup|400 g=Peeled pumpkin;70 g=Onion;1=Garlic clove;350 ml=Gluten-free vegetable stock;80 ml=Coconut milk;1 tbsp=Olive oil;0.5 tsp=Cumin|Dice pumpkin and onion and mince garlic. Soften onion in oil for 5 minutes and stir in garlic and cumin for 30 seconds.;Add stock and pumpkin and simmer 18–25 minutes until tender. Blend, stir in coconut milk and warm 2 minutes.|4,21,215
+Beef Stew|320 g=Beef chuck;120 g=Carrots;200 g=Potatoes;80 g=Onion;1=Garlic clove;400 ml=Gluten-free beef stock;1 tbsp=Tomato paste;1 tbsp=Olive oil;1=Bay leaf|Cube beef and chop vegetables. Brown beef in oil and set aside. Soften chopped onion, then stir in garlic and tomato paste for 1 minute.;Return beef to the pan with stock and bay leaf. Cover and simmer gently for 60–75 minutes.;Add carrots and potatoes and simmer another 25–35 minutes until tender. Remove bay leaf.|36,32,520
+Creamy Truffle Pasta|170 g=Dry tagliatelle;120 ml=Double cream;35 g=Vegetarian hard cheese;15 g=Butter;1=Garlic clove;1 tsp=Truffle oil;0.125 tsp=Pepper|Cook pasta according to the packet. Reserve a little pasta water before draining.;Cook minced garlic in butter for 30 seconds. Add cream and simmer 2–3 minutes.;Toss with pasta and grated cheese, adding pasta water as needed. Stir in truffle oil and pepper off the heat.|18,65,730
+Cinnamon Rolls|150 g=Flour;3 g=Instant yeast;15 g=Sugar;0.25 tsp=Salt;85 ml=Warm milk;30 g=Soft butter;30 g=Brown sugar;1 tsp=Cinnamon;25 g=Icing sugar;2 tsp=Milk for glaze|Mix flour, yeast, sugar and salt. Add warm milk and half the butter. Knead 6–8 minutes and let rise 45–75 minutes until doubled.;Roll out the dough. Spread with remaining butter, brown sugar and cinnamon. Roll up and cut two small buns per person.;Let rise 25–40 minutes until puffy, then bake at 180°C for 17–22 minutes. Mix icing sugar with the glaze milk and drizzle over rolls.|10,95,550
+Apple Crumble|300 g=Apples;35 g=Rolled oats;30 g=Flour;35 g=Cold butter;30 g=Brown sugar;1 tsp=Lemon juice;0.5 tsp=Cinnamon|Heat oven to 190°C. Dice peeled apples and toss with lemon juice, cinnamon and a third of the sugar. Add to a small dish.;Rub cold butter into flour. Add oats and remaining sugar, scatter over apples and bake 25–32 minutes until golden.|5,61,385
+Baked Sweet Potato|2=Sweet potatoes, about 240 g each;1 tsp=Olive oil;100 g=Drained chickpeas;25 g=Tahini;1 tbsp=Lemon juice;1 tbsp=Water;0.25 tsp=Salt;0.5 tsp=Smoked paprika|Heat oven to 210°C. Prick scrubbed potatoes, rub with oil and half the salt and bake 40–55 minutes until soft.;Whisk tahini, lemon juice, water and remaining salt. Toss chickpeas with paprika.;Split potatoes, fluff the flesh and top with chickpeas and tahini sauce.|11,64,385
+Hot Chocolate|400 ml=Milk;40 g=Gluten-free dark chocolate;2 tsp=Cocoa;2 tsp=Sugar;20 g=Vegetarian gluten-free marshmallows|Chop chocolate and heat the milk in 30-second microwave bursts until steaming.;Whisk cocoa and sugar with a splash of hot milk. Add the rest and the chocolate, whisk until smooth and top with marshmallows.|9,32,295
+Mushroom Soup|300 g=Mushrooms;70 g=Onion;1=Garlic clove;350 ml=Gluten-free vegetable stock;80 ml=Single cream;20 g=Butter;0.5 tsp=Thyme|Slice mushrooms and dice onion. Soften onion in butter 4 minutes, then add mushrooms and brown 7–9 minutes.;Stir in minced garlic, thyme and stock. Simmer 12–15 minutes, blend and warm with the cream.|7,13,215
+Cheese & Crackers|80 g=Vegetarian cheddar;60 g=Vegetarian brie;60 g=Crackers;100 g=Grapes;2 tbsp=Fig jam|Slice the cheese and rinse the grapes.;Arrange cheese, grapes and crackers on a plate with jam for dipping.|19,42,475
+Porridge with Berries|90 g=Certified gluten-free oats;360 ml=Gluten-free soy milk;140 g=Mixed berries;1 tbsp=Maple syrup;0.5 tsp=Cinnamon|Simmer oats, milk and cinnamon for 5–7 minutes, stirring often.;Fold in half the berries for the final minute. Serve topped with remaining berries and syrup.|14,48,290
+Buffalo Wings|450 g=Chicken wings;2 tsp=Neutral oil;0.5 tsp=Salt;1 tsp=Smoked paprika;50 ml=Gluten-free cayenne sauce;25 g=Butter|Heat the oven to 220°C. Pat wings dry, coat in oil, salt and paprika and arrange in a single layer.;Bake 35–45 minutes, turning once, until crisp and at least 74°C away from the bone.;Whisk the hot sauce into melted butter and toss with cooked wings.|28,2,450
+Spicy Sriracha Ramen|160 g=Dry ramen noodles;650 ml=Chicken stock;2=Eggs;1.5 tbsp=Sriracha;1 tbsp=Soy sauce;1 tsp=Sesame oil;2=Spring onions;80 g=Bok choy|Simmer eggs for 8 minutes, then cool, peel and halve.;Simmer stock, sriracha, soy sauce and sesame oil. Cook the noodles in it according to the packet and add chopped bok choy for the last minute.;Serve topped with egg and sliced spring onion.|17,63,440
+Spicy Tacos|4=Corn tortillas;240 g=Ground beef;60 g=Onion;1 tbsp=Neutral oil;1 tsp=Cumin;1 tsp=Smoked paprika;0.5 tsp=Chilli powder;0.25 tsp=Salt;60 g=Shredded lettuce;80 g=Tomato salsa;0.5=Lime|Dice and soften onion in oil for 3 minutes. Add beef, cumin, paprika, chilli and salt and cook until the beef reaches 71°C.;Warm tortillas in a dry pan, fill with lettuce, beef and salsa, and squeeze lime over each.|28,30,465
+Tteokbokki|300 g=Korean rice cakes;350 ml=Vegetable stock;35 g=Vegan gochujang;1 tbsp=Soy sauce;2 tsp=Sugar;1=Garlic clove;2=Spring onions;1 tsp=Sesame seeds|If rice cakes are refrigerated or frozen, soak in warm water for 10 minutes and drain. Mince the garlic.;Simmer stock, gochujang, soy sauce, sugar and garlic. Add rice cakes and simmer 8–12 minutes until soft and the sauce thickens.;Top with sliced spring onions and toasted sesame seeds.|9,90,425
+Loaded Spicy Nachos|110 g=Gluten-free corn chips;120 g=Drained black beans;90 g=Vegetarian cheddar;30 g=Pickled jalapeño slices;80 g=Tomato salsa;60 g=Sour cream;0.5=Lime;0.5 tsp=Smoked paprika|Heat oven to 200°C. Spread chips on a tray and scatter with beans mixed with paprika, grated cheddar and jalapeños.;Bake 6–8 minutes to melt the cheese. Finish with salsa, sour cream and lime juice.|20,53,600
+Crispy Fried Chicken|300 g=Boneless chicken thighs;120 ml=Buttermilk;65 g=Flour;20 g=Cornflour;1 tsp=Smoked paprika;0.5 tsp=Garlic powder;0.5 tsp=Salt;350 ml=Frying oil, or enough for 2 cm depth|Cut chicken into even strips. Refrigerate in buttermilk and half the salt for at least 30 minutes.;Mix flour, cornflour, spices and remaining salt. Drain excess buttermilk and coat the strips in flour mixture.;Heat oil in a deep pan to 175°C and fry in batches, 5–8 minutes, until crisp and at least 74°C in the centre. Drain on a rack.|32,25,475
+Spicy Mango Smoothie|220 g=Frozen mango;250 ml=Coconut water;120 g=Coconut yogurt;1 tbsp=Lime juice;0.125 tsp=Cayenne|Blend coconut water, yogurt, mango and lime juice until smooth.;Add cayenne, pulse briefly and serve cold.|2,26,145
+Chilli Cheese Fries|350 g=Gluten-free oven fries;130 g=Drained kidney beans;120 g=Crushed tomatoes;60 g=Vegetarian cheddar;1 tsp=Olive oil;0.5 tsp=Chilli powder;0.5 tsp=Cumin;1=Spring onion|Bake fries according to the packet. Stir chilli powder and cumin into hot oil for 30 seconds, add beans and tomatoes and simmer 8–10 minutes.;Spoon chilli over fries, add grated cheese and bake 3–5 minutes to melt it. Top with sliced spring onion.|17,64,505
+Spicy Avocado Toast|2=Vegan sourdough slices;1=Avocado;2 tsp=Lime juice;2 tsp=Sriracha;0.25 tsp=Chilli flakes;0.25 tsp=Salt|Toast the bread. Mash avocado with lime juice and salt.;Spread on the bread and finish with sriracha and chilli flakes.|6,33,255
+Dark Chocolate Bark|90 g=Dairy-free gluten-free dark chocolate;20 g=Pumpkin seeds;0.125 tsp=Chilli flakes;0.125 tsp=Flaky salt|Break chocolate into a dry microwave-safe bowl. Microwave in 15-second bursts, stirring, until melted.;Spread thinly on parchment and add seeds, chilli and salt. Freeze 15 minutes until firm and break into shards.|7,22,325
+</script>
+
+    <script>
+        // ── App State ─────────────────────────────────────────────────────────
+        let selectedMood = null;
+        let selectedDietary = new Set();
+        let selectedPrep = new Set();
+        let selectedMealType = null;
+        let currentRecipe = null;
+        let toastTimer;
+
+
+        // ── Recipe Database ───────────────────────────────────────────────────
+        const recipes = [
+            // ── HAPPY ──
+            { name: "Loaded Nachos Platter", emoji: "🌮", moods: ["happy"], dietary: ["vegetarian", "gluten-free"], prep: ["easy", "budget"], mealType: "snack", desc: "Colourful, crunchy, indulgent — the ultimate crowd-pleaser." },
+            { name: "Margherita Pizza", emoji: "🍕", moods: ["happy"], dietary: ["vegetarian"], prep: ["easy"], mealType: "main", desc: "Classic, cheesy, and always a celebration." },
+            { name: "Fluffy Pancakes", emoji: "🥞", moods: ["happy"], dietary: ["vegetarian"], prep: ["under-30", "easy", "budget"], mealType: "breakfast", desc: "Golden stacks with maple syrup for a joyful morning." },
+            { name: "Ice Cream Sundae", emoji: "🍨", moods: ["happy"], dietary: ["vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "dessert", desc: "Sweet scoops piled high with toppings for pure joy." },
+            { name: "Cheeseburger", emoji: "🍔", moods: ["happy"], dietary: [], prep: ["easy", "under-30", "budget"], mealType: "main", desc: "Juicy, indulgent, unapologetically delicious." },
+            { name: "Belgian Waffles", emoji: "🧇", moods: ["happy"], dietary: ["vegetarian"], prep: ["easy", "under-30"], mealType: "breakfast", desc: "Crispy outside, fluffy inside — dressed with berries and cream." },
+            { name: "Fruit Smoothie", emoji: "🥤", moods: ["happy"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "drink", desc: "Bright, fruity, and refreshing — a sip of sunshine." },
+            { name: "Chocolate Brownie", emoji: "🍫", moods: ["happy"], dietary: ["vegetarian"], prep: ["easy", "budget"], mealType: "dessert", desc: "Dense, fudgy, and deeply satisfying — a sweet celebration." },
+
+            // ── LAZY ──
+            { name: "Classic BLT Sandwich", emoji: "🥪", moods: ["lazy"], dietary: [], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "snack", desc: "Bacon, lettuce, tomato — assembled in minutes, enjoyed always." },
+            { name: "Instant Ramen Upgrade", emoji: "🍜", moods: ["lazy"], dietary: [], prep: ["under-30", "easy", "budget"], mealType: "main", desc: "Your trusty noodles elevated with a soft-boiled egg and scallions." },
+            { name: "Hummus & Veggie Wrap", emoji: "🌯", moods: ["lazy"], dietary: ["vegan", "vegetarian"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "main", desc: "Fresh, filling, and zero cooking required." },
+            { name: "Quesadillas", emoji: "🫔", moods: ["lazy"], dietary: ["vegetarian"], prep: ["under-30", "easy", "budget"], mealType: "main", desc: "Cheesy, crispy, done in 10 minutes flat." },
+            { name: "Avocado Toast", emoji: "🥑", moods: ["lazy"], dietary: ["vegan", "vegetarian"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "breakfast", desc: "Smashed avo on sourdough — effortless and satisfying." },
+            { name: "Yogurt & Granola Bowl", emoji: "🥣", moods: ["lazy"], dietary: ["vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "breakfast", desc: "Layer, drizzle honey, done. No excuses needed." },
+            { name: "PB&J Sandwich", emoji: "🥜", moods: ["lazy"], dietary: ["vegan", "vegetarian"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "snack", desc: "The ultimate lazy classic — peanut butter and jam." },
+            { name: "Banana Smoothie", emoji: "🍌", moods: ["lazy"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "drink", desc: "Blended banana with milk — creamy, quick, satisfying." },
+            { name: "Chocolate Mousse Cup", emoji: "🍮", moods: ["lazy"], dietary: ["vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy"], mealType: "dessert", desc: "Store-bought magic — just open, top with cream, enjoy." },
+
+            // ── FATIGUED ──
+            { name: "Chicken & Rice Bowl", emoji: "🍗", moods: ["fatigued"], dietary: ["high-protein", "gluten-free"], prep: ["under-30", "easy", "budget"], mealType: "main", desc: "Protein-packed and grounding — exactly what a tired body needs." },
+            { name: "Oatmeal with Banana", emoji: "🍌", moods: ["fatigued"], dietary: ["vegan", "vegetarian", "gluten-free", "high-protein"], prep: ["under-30", "easy", "budget"], mealType: "breakfast", desc: "Complex carbs and natural sugars for a steady energy lift." },
+            { name: "Lentil Soup", emoji: "🍲", moods: ["fatigued"], dietary: ["vegan", "vegetarian", "gluten-free", "high-protein"], prep: ["budget"], mealType: "main", desc: "Iron and protein-rich warmth that fights fatigue from the inside." },
+            { name: "Protein Fruit Smoothie", emoji: "🥤", moods: ["fatigued"], dietary: ["vegan", "vegetarian", "gluten-free", "high-protein"], prep: ["no-cooking", "under-30", "easy"], mealType: "drink", desc: "Blended fruit with protein powder — fast fuel for a drained body." },
+            { name: "Greek Salad with Feta", emoji: "🥗", moods: ["fatigued"], dietary: ["vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "main", desc: "Crisp, refreshing vegetables with salty feta to wake the palate." },
+            { name: "Boiled Eggs & Toast", emoji: "🥚", moods: ["fatigued"], dietary: ["vegetarian", "high-protein"], prep: ["under-30", "easy", "budget"], mealType: "breakfast", desc: "Simple, protein-rich, and ready in under 10 minutes." },
+            { name: "Energy Granola Bar", emoji: "🍫", moods: ["fatigued"], dietary: ["vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "snack", desc: "Oats, nuts, and honey packed into a handy energy bar." },
+            { name: "Chocolate Protein Pudding", emoji: "🍮", moods: ["fatigued"], dietary: ["vegetarian", "gluten-free", "high-protein"], prep: ["no-cooking", "under-30", "easy"], mealType: "dessert", desc: "Protein-packed chocolate pudding — recovery never tasted this good." },
+
+            // ── STRESSED ──
+            { name: "Chicken Noodle Soup", emoji: "🍜", moods: ["stressed"], dietary: ["high-protein"], prep: ["budget"], mealType: "main", desc: "The original comfort food — warm, mild, and deeply soothing." },
+            { name: "Vegetable Risotto", emoji: "🍚", moods: ["stressed"], dietary: ["vegetarian", "gluten-free"], prep: ["easy", "budget"], mealType: "main", desc: "Slow-stirred creaminess that asks you to slow down too." },
+            { name: "Plain Oatmeal with Honey", emoji: "🍯", moods: ["stressed"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["under-30", "easy", "budget"], mealType: "breakfast", desc: "Warm and gentle — a hug in a bowl for a tense morning." },
+            { name: "Yogurt with Fruit", emoji: "🍓", moods: ["stressed"], dietary: ["vegetarian", "gluten-free", "high-protein"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "breakfast", desc: "Light, cool, and calming with natural sweetness." },
+            { name: "Baked Potato with Cheese", emoji: "🥔", moods: ["stressed"], dietary: ["vegetarian", "gluten-free"], prep: ["easy", "budget"], mealType: "main", desc: "Simple, filling, and impossibly comforting." },
+            { name: "Chamomile Tea", emoji: "🍵", moods: ["stressed"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "drink", desc: "A warm cup of calm — the classic stress remedy." },
+            { name: "Banana & Peanut Butter", emoji: "🍌", moods: ["stressed"], dietary: ["vegan", "vegetarian", "gluten-free", "high-protein"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "snack", desc: "Natural serotonin booster with healthy fats to ease the mind." },
+            { name: "Warm Tomato Soup", emoji: "🍅", moods: ["stressed"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["under-30", "easy", "budget"], mealType: "main", desc: "Smooth, mild, and deeply comforting." },
+            { name: "Warm Rice Pudding", emoji: "🍮", moods: ["stressed"], dietary: ["vegetarian", "gluten-free"], prep: ["easy", "budget"], mealType: "dessert", desc: "Sweet and gentle warmth — the dessert equivalent of a deep breath." },
+
+            // ── NOSTALGIC ──
+            { name: "Moussaka", emoji: "🫕", moods: ["nostalgic"], dietary: ["high-protein"], prep: ["budget"], mealType: "main", desc: "Layers of aubergine, mince, and béchamel — Greek tradition on a plate." },
+            { name: "Spaghetti Bolognese", emoji: "🍝", moods: ["nostalgic"], dietary: ["high-protein"], prep: ["budget"], mealType: "main", desc: "Rich, slow-cooked Sunday sauce that takes you straight back home." },
+            { name: "Pastitsio", emoji: "🍝", moods: ["nostalgic"], dietary: ["high-protein"], prep: ["budget"], mealType: "main", desc: "Greek baked pasta with spiced meat and creamy béchamel." },
+            { name: "Rice Pudding", emoji: "🍮", moods: ["nostalgic"], dietary: ["vegetarian", "gluten-free"], prep: ["easy", "budget"], mealType: "dessert", desc: "Creamy, sweet, and dusted with cinnamon — pure childhood warmth." },
+            { name: "Apple Pie", emoji: "🥧", moods: ["nostalgic"], dietary: ["vegetarian"], prep: ["budget"], mealType: "dessert", desc: "Golden crust and spiced apples — the smell alone is a memory." },
+            { name: "Homemade Meatballs", emoji: "🍝", moods: ["nostalgic"], dietary: ["high-protein", "gluten-free"], prep: ["budget"], mealType: "main", desc: "Hand-rolled, slow-simmered — grandma's recipe, every time." },
+            { name: "Baklava", emoji: "🍯", moods: ["nostalgic"], dietary: ["vegetarian"], prep: ["budget"], mealType: "dessert", desc: "Honey, nuts, and flaky phyllo — a taste of the Mediterranean." },
+            { name: "Galaktoboureko", emoji: "🥐", moods: ["nostalgic"], dietary: ["vegetarian"], prep: ["budget"], mealType: "dessert", desc: "Custard-filled phyllo soaked in syrup — a Greek celebration dessert." },
+            { name: "Warm Milk with Honey", emoji: "🥛", moods: ["nostalgic"], dietary: ["vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "drink", desc: "The bedtime ritual that's older than memory itself." },
+            { name: "Homemade Spanakopita", emoji: "🥗", moods: ["nostalgic"], dietary: ["vegetarian"], prep: ["budget"], mealType: "snack", desc: "Flaky spinach and feta pie — a Greek kitchen staple." },
+            { name: "French Toast", emoji: "🍞", moods: ["nostalgic"], dietary: ["vegetarian"], prep: ["under-30", "easy", "budget"], mealType: "breakfast", desc: "Egg-dipped bread, golden-fried, dusted with cinnamon — Sunday mornings." },
+
+            // ── ROMANTIC ──
+            { name: "Mushroom Risotto", emoji: "🍄", moods: ["romantic"], dietary: ["vegetarian", "gluten-free"], prep: ["easy"], mealType: "main", desc: "Earthy, creamy, and endlessly elegant for two." },
+            { name: "Shrimp Linguine", emoji: "🍤", moods: ["romantic"], dietary: ["high-protein"], prep: ["under-30", "easy"], mealType: "main", desc: "Silky pasta with garlic butter shrimp — effortlessly impressive." },
+            { name: "Beef Steak", emoji: "🥩", moods: ["romantic"], dietary: ["high-protein", "gluten-free"], prep: ["easy", "under-30"], mealType: "main", desc: "Classic fine dining energy — seared to perfection." },
+            { name: "Tiramisu", emoji: "🍰", moods: ["romantic"], dietary: ["vegetarian"], prep: ["easy"], mealType: "dessert", desc: "Coffee-soaked layers of cream — the most romantic Italian dessert." },
+            { name: "Chocolate Fondue", emoji: "🍫", moods: ["romantic"], dietary: ["vegetarian", "gluten-free"], prep: ["under-30", "easy"], mealType: "dessert", desc: "Melted dark chocolate with strawberries — intimate and indulgent." },
+            { name: "Caprese Salad", emoji: "🍅", moods: ["romantic"], dietary: ["vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy"], mealType: "snack", desc: "Fresh mozzarella, tomato, basil — simple Italian elegance." },
+            { name: "Sparkling Berry Mocktail", emoji: "🫧", moods: ["romantic"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy"], mealType: "drink", desc: "Fizzy, fruity, and beautiful in a tall glass." },
+            { name: "Chocolate Lava Cake", emoji: "🎂", moods: ["romantic"], dietary: ["vegetarian"], prep: ["easy"], mealType: "dessert", desc: "Warm chocolate shell, molten centre — a romantic showstopper." },
+            { name: "Avocado & Smoked Salmon", emoji: "🥑", moods: ["romantic"], dietary: ["high-protein", "gluten-free"], prep: ["no-cooking", "under-30", "easy"], mealType: "breakfast", desc: "Luxurious, fresh, and effortlessly elegant — brunch for two." },
+
+            // ── COZY ──
+            { name: "Pumpkin Soup", emoji: "🎃", moods: ["cozy"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["easy", "budget"], mealType: "main", desc: "Velvety, spiced, and deeply warming on a cold day." },
+            { name: "Beef Stew", emoji: "🥘", moods: ["cozy"], dietary: ["high-protein", "gluten-free"], prep: ["budget"], mealType: "main", desc: "Slow-cooked tenderness with root vegetables and rich broth." },
+            { name: "Creamy Truffle Pasta", emoji: "🍝", moods: ["cozy"], dietary: ["vegetarian"], prep: ["under-30", "easy"], mealType: "main", desc: "Rich, comforting carbs and earthy truffle to elevate your evening." },
+            { name: "Cinnamon Rolls", emoji: "🌀", moods: ["cozy"], dietary: ["vegetarian"], prep: ["budget"], mealType: "breakfast", desc: "Soft, pillowy, and filled with spiced warmth." },
+            { name: "Apple Crumble", emoji: "🍎", moods: ["cozy"], dietary: ["vegetarian"], prep: ["easy", "budget"], mealType: "dessert", desc: "Tender baked apples under a golden oat crust — a hug in dessert form." },
+            { name: "Baked Sweet Potato", emoji: "🍠", moods: ["cozy"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["easy", "budget"], mealType: "main", desc: "Naturally sweet, nourishing, and warming to the core." },
+            { name: "Hot Chocolate", emoji: "☕", moods: ["cozy"], dietary: ["vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "drink", desc: "Rich, creamy, topped with marshmallows — the ultimate cozy drink." },
+            { name: "Mushroom Soup", emoji: "🍄", moods: ["cozy"], dietary: ["vegetarian", "gluten-free"], prep: ["easy", "budget"], mealType: "main", desc: "Earthy, creamy mushroom soup — warmth in every spoonful." },
+            { name: "Cheese & Crackers", emoji: "🧀", moods: ["cozy"], dietary: ["vegetarian"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "snack", desc: "Simple, satisfying, and endlessly snackable by the fire." },
+            { name: "Porridge with Berries", emoji: "🍓", moods: ["cozy"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["under-30", "easy", "budget"], mealType: "breakfast", desc: "Warm, wholesome oats topped with bright berries — a cozy morning ritual." },
+
+            // ── ANGRY ──
+            { name: "Buffalo Wings", emoji: "🍗", moods: ["angry"], dietary: ["high-protein", "gluten-free"], prep: ["easy", "budget"], mealType: "main", desc: "Fiery, sticky, and deeply satisfying — take it out on these wings." },
+            { name: "Spicy Sriracha Ramen", emoji: "🍜", moods: ["angry"], dietary: [], prep: ["under-30", "easy", "budget"], mealType: "main", desc: "Burn the frustration away with tongue-tingling sriracha broth." },
+            { name: "Spicy Tacos", emoji: "🌮", moods: ["angry"], dietary: [], prep: ["under-30", "easy", "budget"], mealType: "main", desc: "Bold, punchy street food — the anger eater's perfect meal." },
+            { name: "Tteokbokki", emoji: "🌶️", moods: ["angry"], dietary: ["vegan", "vegetarian"], prep: ["under-30", "easy", "budget"], mealType: "snack", desc: "Chewy Korean rice cakes in fiery gochujang sauce." },
+            { name: "Loaded Spicy Nachos", emoji: "🫔", moods: ["angry"], dietary: ["vegetarian", "gluten-free"], prep: ["under-30", "easy", "budget"], mealType: "snack", desc: "Crunchy, loaded, unapologetically bold." },
+            { name: "Crispy Fried Chicken", emoji: "🍗", moods: ["angry"], dietary: ["high-protein"], prep: ["easy"], mealType: "main", desc: "Crunch your way through frustration with perfectly seasoned crust." },
+            { name: "Spicy Mango Smoothie", emoji: "🥭", moods: ["angry"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "drink", desc: "Sweet mango with a chilli kick — intensity meets refreshment." },
+            { name: "Chilli Cheese Fries", emoji: "🍟", moods: ["angry"], dietary: ["vegetarian", "gluten-free"], prep: ["easy", "budget"], mealType: "snack", desc: "Hot, cheesy, and loaded — the ultimate frustration-eating snack." },
+            { name: "Spicy Avocado Toast", emoji: "🥑", moods: ["angry"], dietary: ["vegan", "vegetarian"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "breakfast", desc: "Sriracha-drizzled avocado on toast — a fiery start to a bold day." },
+            { name: "Dark Chocolate Bark", emoji: "🍫", moods: ["angry"], dietary: ["vegan", "vegetarian", "gluten-free"], prep: ["no-cooking", "under-30", "easy", "budget"], mealType: "dessert", desc: "Intense dark chocolate with chilli flakes — bitter, bold, cathartic." },
+        ];
+
+        const moodLabels = {
+            happy: "😄 Happy",
+            lazy: "😴 Lazy",
+            fatigued: "🔋 Fatigued",
+            stressed: "😰 Stressed",
+            nostalgic: "🏡 Nostalgic",
+            romantic: "🕯️ Romantic",
+            cozy: "🛋️ Cozy",
+            angry: "😤 Angry"
+        };
+
+        const moodReasons = {
+            happy: "Your happy mood calls for colourful, indulgent food that matches the energy of the moment.",
+            lazy: "Your lazy mood means minimal effort — this dish is quick, easy, and totally satisfying.",
+            fatigued: "Your body needs fuel. This pick is packed with energy-restoring nutrients to get you back on track.",
+            stressed: "Warm, mild, and comforting — chosen to soothe your nervous system and help you unwind.",
+            nostalgic: "This dish taps into comfort and familiarity, bringing back something warm and deeply known.",
+            romantic: "Elegant and intimate — chosen to match the mood of an evening that deserves something special.",
+            cozy: "Warmth and homeliness in a bowl. Perfect for wrapping up in a blanket and slowing down.",
+            angry: "Bold, spicy, and intense — giving your frustration somewhere to go, one bite at a time."
+        };
+
+        // ── Navigation ────────────────────────────────────────────────────────
+        function selectMood(mood) {
+            selectedMood = mood;
+            // Reset all filters when new mood is chosen
+            selectedDietary.clear();
+            selectedPrep.clear();
+            selectedMealType = null;
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('selected'));
+            document.getElementById('filter-mood-label').innerText = moodLabels[mood];
+            showScreen('screen-filters');
+        }
+
+        function goToHome() { showScreen('screen-home'); }
+        function goToFilters() { showScreen('screen-filters'); }
+
+        // ── Filter Toggles ────────────────────────────────────────────────────
+        function toggleMulti(group, value, btn) {
+            const set = group === 'dietary' ? selectedDietary : selectedPrep;
+            if (set.has(value)) {
+                set.delete(value);
+                btn.classList.remove('selected');
+            } else {
+                set.add(value);
+                btn.classList.add('selected');
+            }
+        }
+
+        function toggleSingle(value, btn) {
+            if (selectedMealType === value) {
+                // Deselect
+                selectedMealType = null;
+                btn.classList.remove('selected');
+            } else {
+                // Clear all meal-type chips, then select this one
+                document.querySelectorAll('[onclick^="toggleSingle"]').forEach(c => c.classList.remove('selected'));
+                selectedMealType = value;
+                btn.classList.add('selected');
+            }
+        }
+
+        // ── Dark Mode ─────────────────────────────────────────────────────────
+        function toggleDarkMode() {
+            const html = document.getElementById('html-root');
+            html.classList.toggle('dark');
+            document.getElementById('theme-icon').innerText = html.classList.contains('dark') ? '☀️' : '🌙';
+        }
+
+        // ── Toast ─────────────────────────────────────────────────────────────
+        function showToast(text) {
+            const toast = document.getElementById('toast');
+            toast.textContent = text;
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4');
+                toast.textContent = '';
+            }, 2200);
+        }
+
+        // Recipe details and local account data
+        const byId = id => document.getElementById(id);
+        const details = new Map(
+            byId('mood4plate-recipe-data').textContent.trim().split(/\r?\n/).map(line => {
+                const [name, ingredients, steps, nutrition] = line.trim().split('|');
+                const [protein, carbs, calories] = nutrition.split(',').map(Number);
+                return [name, {
+                    ingredients: ingredients.split(';'),
+                    steps: steps.split(';'),
+                    nutritionPerPerson: { protein, carbs, calories }
+                }];
+            })
+        );
+        const recipesByName = new Map(recipes.map(recipe => [recipe.name, recipe]));
+        const favorites = new Set();
+        const ratings = new Map();
+        const cookedRecipesByDay = new Map();
+        const calendarKeyPrefix = 'mood4plate.calendar.';
+        const usernameKey = 'mood4plate.username';
+        const makeUsername = () => 'cook-' + Math.floor(1000 + Math.random() * 9000);
+        const isUsername = value => Boolean(value && value.trim() && value.length <= 24);
+        const favoriteKey = recipe => 'mood4plate.favorite.' + recipe.name;
+        const legacyFavoriteKey = recipe =>
+            'mood4plate.favorite.' + recipe.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const ratingKey = recipe => 'mood4plate.rating.' + recipe.name;
+        const profileRecipeKeys = new Map();
+        for (const recipe of recipes) {
+            for (const key of [favoriteKey(recipe), legacyFavoriteKey(recipe), ratingKey(recipe)]) {
+                profileRecipeKeys.set(key, recipe);
+            }
+        }
+
+        let username = makeUsername();
+        let view = { id: 'screen-home' };
+        let pending = null;
+        let isSurpriseResult = false;
+        const usernameInput = byId('account-username');
+        const usernameForm = byId('account-form');
+        const usernameSummary = byId('username-summary');
+        const usernameStatus = byId('username-status');
+        const editUsernameButton = byId('edit-username');
+        const ratingInputs = [];
+        const ratingDate = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium' });
+        const calendarMonthDate = new Intl.DateTimeFormat(document.documentElement.lang, {
+            month: 'long', year: 'numeric', timeZone: 'UTC'
+        });
+        const calendarFullDate = new Intl.DateTimeFormat(document.documentElement.lang, {
+            dateStyle: 'full', timeZone: 'UTC'
+        });
+
+        function syncRecipeProfile(recipe) {
+            const saved = localStorage.getItem(favoriteKey(recipe)) === '1' ||
+                localStorage.getItem(legacyFavoriteKey(recipe)) === '1';
+            if (saved) favorites.add(recipe.name);
+            else favorites.delete(recipe.name);
+
+            let rating;
+            try {
+                rating = JSON.parse(localStorage.getItem(ratingKey(recipe)));
+            } catch {
+                // Ignore malformed stored ratings.
+            }
+            if (Number.isInteger(rating?.value) && rating.value >= 1 && rating.value <= 5 &&
+                Number.isFinite(rating.updatedAt) && rating.updatedAt > 0 && rating.updatedAt <= 8.64e15) {
+                ratings.set(recipe.name, rating);
+            } else {
+                ratings.delete(recipe.name);
+            }
+        }
+
+        try {
+            const savedName = localStorage.getItem(usernameKey);
+            if (isUsername(savedName)) username = savedName;
+            for (const recipe of recipes) syncRecipeProfile(recipe);
+            for (let index = 0; index < localStorage.length; index++) {
+                syncCalendarEntry(localStorage.key(index));
+            }
+            if (!isUsername(savedName)) localStorage.setItem(usernameKey, username);
+        } catch {
+            // The account can still be used for this visit when storage is blocked.
+        }
+
+        window.addEventListener('storage', event => {
+            if (event.storageArea !== localStorage) return;
+            if (event.key === null) {
+                favorites.clear();
+                ratings.clear();
+                cookedRecipesByDay.clear();
+                username = makeUsername();
+                try {
+                    localStorage.setItem(usernameKey, username);
+                } catch {
+                    // Use the generated name for this visit.
+                }
+            } else if (event.key === usernameKey) {
+                const savedName = localStorage.getItem(usernameKey);
+                if (!isUsername(savedName)) return;
+                username = savedName;
+            } else if (event.key.startsWith(calendarKeyPrefix)) {
+                syncCalendarEntry(event.key);
+                refreshCalendarViews();
+                return;
+            } else {
+                const recipe = profileRecipeKeys.get(event.key);
+                if (!recipe) return;
+                syncRecipeProfile(recipe);
+            }
+
+            updateHearts();
+            if (view.id === 'screen-recipe') renderRating();
+            if (view.id === 'screen-favorites') renderFavorites(byId('favorites-list'));
+            if (view.id === 'screen-account') {
+                byId('saved-username').textContent = username;
+                renderFavorites(byId('account-favorites'));
+                renderRecentRatings();
+            }
+            if (event.key === null) refreshCalendarViews();
+        });
+
+        // Screen navigation
+        function display(next) {
+            const oldScreen = byId(view.id);
+            view.scroll = oldScreen.scrollTop;
+            oldScreen.classList.remove('active');
+            view = next;
+            const screen = byId(view.id);
+            screen.classList.add('active');
+
+            if (view.id === 'screen-favorites') renderFavorites(byId('favorites-list'));
+            if (view.id === 'screen-account') renderAccount();
+            if (view.id === 'screen-recipe') renderRecipe();
+            if (view.id === 'screen-calendar') renderCalendar();
+
+            updateHearts();
+            screen.scrollTop = view.scroll ?? 0;
+            screen.querySelector('h2[tabindex="-1"]')?.focus({ preventScroll: true });
+        }
+
+        function showScreen(id) {
+            if (id === 'screen-result' && pending) {
+                const wasLoading = view === pending;
+                if (!wasLoading) pending.id = 'screen-result';
+                pending = null;
+                if (!wasLoading) return;
+            }
+            const next = { id };
+            if (id === 'screen-loading') pending = next;
+            display(next);
+        }
+
+        function openCollection(id, state = {}) {
+            if (view.id === id) return;
+            let previous = view.previous;
+            while (previous && previous.id !== id) {
+                previous = previous.previous;
+            }
+            display(previous ? Object.assign(previous, state) : { id, previous: view, ...state });
+        }
+
+        function openFavorites() {
+            openCollection('screen-favorites');
+        }
+
+        function goBack() {
+            if (view.previous) display(view.previous);
+        }
+
+        byId('open-account').addEventListener('click', () => openCollection('screen-account'));
+        byId('account-back').addEventListener('click', goBack);
+        byId('favorites-back').addEventListener('click', goBack);
+        byId('recipe-back').addEventListener('click', goBack);
+        byId('open-calendar').addEventListener('click', () => openCollection('screen-calendar'));
+        byId('calendar-back').addEventListener('click', goBack);
+
+        // Recommendations
+        function getRecommendation(skipFilters) {
+            const mood = selectedMood;
+            const moodRecipes = recipes.filter(recipe => recipe.moods.includes(mood));
+            const dietary = [...selectedDietary];
+            const prep = [...selectedPrep];
+            const matches = skipFilters ? moodRecipes : moodRecipes.filter(recipe =>
+                dietary.every(tag => recipe.dietary.includes(tag)) &&
+                prep.every(tag => recipe.prep.includes(tag)) &&
+                (!selectedMealType || recipe.mealType === selectedMealType)
+            );
+            showRecommendation(matches.length ? matches : moodRecipes, { mood, fallback: !matches.length });
+        }
+
+        function surpriseMe() {
+            const alternatives = recipes.filter(recipe => recipe !== currentRecipe);
+            showRecommendation(alternatives.length ? alternatives : recipes);
+        }
+
+        function retryRecommendation() {
+            if (isSurpriseResult) surpriseMe();
+            else getRecommendation(false);
+        }
+
+        function backFromResult() {
+            if (isSurpriseResult) goToHome();
+            else goToFilters();
+        }
+
+        function showRecommendation(pool, { mood = null, fallback = false } = {}) {
+            if (!pool.length) return;
+            const surprise = mood === null;
+            const pick = pool[Math.floor(Math.random() * pool.length)];
+            byId('loading-title').textContent = surprise ? 'Picking a surprise recipe…' : 'Finding your match…';
+            byId('loading-note').hidden = surprise;
+            showScreen('screen-loading');
+            const request = pending;
+
+            setTimeout(() => {
+                if (pending !== request) return;
+                currentRecipe = pick;
+                isSurpriseResult = surprise;
+                byId('result-emoji').textContent = pick.emoji;
+                byId('result-title').textContent = pick.name;
+                byId('result-desc').textContent = pick.desc;
+                byId('result-match').hidden = surprise;
+                byId('result-reason-panel').hidden = surprise;
+                byId('result-reason').textContent = surprise ? '' : moodReasons[mood];
+                byId('retry-recommendation').textContent = surprise ? 'Try Another Recipe' : 'Try Another Match';
+                if (fallback) showToast('No exact match — showing closest result!');
+                showScreen('screen-result');
+            }, 1000);
+        }
+
+        // Favorites
+        function updateHearts() {
+            for (const [button, recipe] of [[byId('result-heart'), currentRecipe], [byId('recipe-heart'), view.recipe]]) {
+                const saved = favorites.has(recipe?.name);
+                button.setAttribute('aria-pressed', String(saved));
+                button.firstElementChild.textContent = saved ? '❤️' : '🤍';
+            }
+        }
+
+        function setFavorite(recipe, saved) {
+            if (saved) favorites.add(recipe.name);
+            else favorites.delete(recipe.name);
+
+            let message = saved ? 'Recipe saved.' : 'Recipe removed from Favorites.';
+            try {
+                if (saved) localStorage.setItem(favoriteKey(recipe), '1');
+                else {
+                    localStorage.removeItem(favoriteKey(recipe));
+                    localStorage.removeItem(legacyFavoriteKey(recipe));
+                }
+            } catch {
+                message = saved ? 'Recipe saved for this visit.' : 'Recipe removed for this visit.';
+            }
+
+            updateHearts();
+            if (view.id === 'screen-favorites') renderFavorites(byId('favorites-list'));
+            if (view.id === 'screen-account') renderFavorites(byId('account-favorites'));
+            showToast(message);
+        }
+
+        function toggleFavorite(recipe) {
+            if (recipe) setFavorite(recipe, !favorites.has(recipe.name));
+        }
+
+        byId('recipe-heart').addEventListener('click', () => toggleFavorite(view.recipe));
+
+        function emptyList(message) {
+            const item = document.createElement('li');
+            item.className = 'rounded-xl border border-dashed border-gray-200 dark:border-gray-700 p-3 text-sm text-gray-500 dark:text-gray-400';
+            item.textContent = message;
+            return item;
+        }
+
+        function recipeRow(recipe, action) {
+            const row = document.createElement('li');
+            row.className = 'flex items-center gap-1 rounded-xl bg-gray-100 dark:bg-gray-800 p-1';
+
+            const open = document.createElement('button');
+            open.type = 'button';
+            open.className = 'min-w-0 flex-1 flex items-center gap-2 rounded-lg p-2 text-left text-sm font-semibold hover:bg-gray-200 dark:hover:bg-gray-700';
+            const emoji = document.createElement('span');
+            emoji.setAttribute('aria-hidden', 'true');
+            emoji.className = 'shrink-0';
+            emoji.textContent = recipe.emoji;
+            const name = document.createElement('span');
+            name.className = 'min-w-0 break-words';
+            name.textContent = recipe.name;
+            open.append(emoji, name);
+            open.addEventListener('click', () => openRecipe(recipe));
+
+            row.append(open, action);
+            return row;
+        }
+
+        function renderFavorites(list) {
+            const rows = [];
+            for (const recipe of recipes) {
+                if (!favorites.has(recipe.name)) continue;
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'shrink-0 rounded-lg p-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-700';
+                remove.textContent = 'Remove';
+                remove.setAttribute('aria-label', 'Remove ' + recipe.name + ' from Favorites');
+                remove.addEventListener('click', () => {
+                    setFavorite(recipe, false);
+                    (list.querySelector('button') ?? byId(view.id).querySelector('h2')).focus();
+                });
+                rows.push(recipeRow(recipe, remove));
+            }
+            list.replaceChildren(...(rows.length ? rows : [emptyList('Tap the heart on a recipe to save it here.')]));
+        }
+
+        // Account
+        function renderAccount() {
+            closeUsernameEditor();
+            renderFavorites(byId('account-favorites'));
+            renderRecentRatings();
+        }
+
+        function closeUsernameEditor() {
+            usernameForm.hidden = true;
+            usernameSummary.hidden = false;
+            byId('saved-username').textContent = username;
+            usernameInput.removeAttribute('aria-invalid');
+            usernameStatus.textContent = '';
+        }
+
+        editUsernameButton.addEventListener('click', () => {
+            usernameInput.value = username;
+            usernameSummary.hidden = true;
+            usernameForm.hidden = false;
+            usernameStatus.textContent = '';
+            usernameInput.focus();
+            usernameInput.select();
+        });
+
+        byId('cancel-username').addEventListener('click', () => {
+            closeUsernameEditor();
+            editUsernameButton.focus();
+        });
+
+        usernameInput.addEventListener('input', () => {
+            usernameInput.removeAttribute('aria-invalid');
+            usernameStatus.textContent = '';
+        });
+
+        function storeUsername(name) {
+            try {
+                localStorage.setItem(usernameKey, name);
+                return localStorage.getItem(usernameKey) === name;
+            } catch {
+                return false;
+            }
+        }
+
+        usernameForm.addEventListener('submit', event => {
+            event.preventDefault();
+            const name = usernameInput.value.trim();
+            if (!isUsername(name)) {
+                usernameInput.setAttribute('aria-invalid', 'true');
+                usernameStatus.textContent = 'Enter a username of 1–24 characters.';
+                usernameInput.focus();
+                return;
+            }
+            if (!storeUsername(name)) {
+                usernameStatus.textContent = 'Could not save the username. Open Mood4Plate in a tab with browser storage available.';
+                return;
+            }
+
+            username = name;
+            closeUsernameEditor();
+            editUsernameButton.focus();
+            usernameStatus.textContent = 'Username saved.';
+        });
+
+        function renderRecentRatings() {
+            const entries = [...ratings].sort(([, first], [, second]) => second.updatedAt - first.updatedAt);
+            const rows = entries.map(([name, rating]) => {
+                const metadata = document.createElement('div');
+                metadata.className = 'shrink-0 px-2 py-1 text-right';
+                const score = document.createElement('span');
+                score.className = 'block text-xs font-bold text-amber-800 dark:text-amber-300';
+                score.textContent = '★ ' + rating.value + '/5';
+                const time = document.createElement('time');
+                const date = new Date(rating.updatedAt);
+                time.dateTime = date.toISOString();
+                time.className = 'block text-[11px] text-gray-500 dark:text-gray-400';
+                time.textContent = ratingDate.format(date);
+                metadata.append(score, time);
+                return recipeRow(recipesByName.get(name), metadata);
+            });
+            byId('account-ratings').replaceChildren(...(rows.length ? rows : [emptyList('Recipes you rate will appear here.')]));
+        }
+
+        // Full recipe and ratings
+        function openRecipe(recipe) {
+            if (!recipe || !details.has(recipe.name)) return;
+            display({ id: 'screen-recipe', recipe, servings: 2, previous: view });
+        }
+
+        byId('recipe-servings').addEventListener('change', event => {
+            view.servings = Number(event.target.value);
+            renderIngredients();
+            renderNutrition();
+        });
+
+        for (let stars = 1; stars <= 5; stars++) {
+            const label = document.createElement('label');
+            label.className = 'cursor-pointer';
+            const input = document.createElement('input');
+            input.type = 'radio';
+            input.name = 'recipe-rating';
+            input.value = stars;
+            input.className = 'peer sr-only';
+            input.setAttribute('aria-label', stars + (stars === 1 ? ' star' : ' stars'));
+            const star = document.createElement('span');
+            star.className = 'rating-star grid place-items-center w-10 h-10 rounded-xl text-2xl leading-none text-gray-400 dark:text-gray-500 hover:bg-amber-100 dark:hover:bg-gray-700 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500';
+            star.setAttribute('aria-hidden', 'true');
+            star.textContent = '★';
+            label.append(input, star);
+            ratingInputs.push(input);
+            byId('recipe-rating').append(label);
+        }
+
+        byId('recipe-rating').addEventListener('change', event => {
+            if (event.target.name !== 'recipe-rating' || view.id !== 'screen-recipe') return;
+            const rating = { value: Number(event.target.value), updatedAt: Date.now() };
+            ratings.set(view.recipe.name, rating);
+            let stored = true;
+            try {
+                localStorage.setItem(ratingKey(view.recipe), JSON.stringify(rating));
+            } catch {
+                stored = false;
+            }
+            renderRating(stored);
+        });
+
+        function renderRating(stored = true) {
+            const rating = ratings.get(view.recipe.name)?.value;
+            for (const input of ratingInputs) {
+                input.checked = Number(input.value) === rating;
+                input.nextElementSibling.dataset.selected = String(Number(input.value) <= (rating ?? 0));
+            }
+            byId('rating-status').textContent = rating
+                ? 'Your rating: ' + rating + '/5' + (stored ? '' : ' · Saved for this visit')
+                : 'Choose a star to rate this recipe.';
+        }
+
+        function renderRecipe() {
+            const value = details.get(view.recipe.name);
+            byId('recipe-heading').textContent = view.recipe.emoji + ' ' + view.recipe.name;
+            byId('recipe-servings').value = view.servings;
+            byId('recipe-steps').replaceChildren(...value.steps.map(instruction => {
+                const item = document.createElement('li');
+                item.textContent = instruction;
+                return item;
+            }));
+            renderIngredients();
+            renderNutrition();
+            renderRating();
+            const dateInput = byId('recipe-cooked-date');
+            dateInput.max = todayKey();
+            dateInput.value = view.cookedDate ?? dateInput.max;
+            renderCalendarForm();
+        }
+
+        function renderNutrition() {
+            const { protein, carbs, calories } = details.get(view.recipe.name).nutritionPerPerson;
+            const servings = view.servings;
+            byId('nutrition-servings').textContent = servings === 1 ? 'For 1 person' : 'Total for 2 people';
+            byId('nutrition-protein').textContent = protein * servings + ' g';
+            byId('nutrition-carbs').textContent = carbs * servings + ' g';
+            byId('nutrition-calories').textContent = calories * servings + ' kcal';
+        }
+
+        function renderIngredients() {
+            const value = details.get(view.recipe.name);
+            byId('recipe-amounts').replaceChildren(...value.ingredients.map(ingredient => {
+                const [measure, name] = ingredient.split('=');
+                const [amount, unit = ''] = measure.split(' ');
+                const item = document.createElement('li');
+                item.className = 'flex justify-between gap-3 py-2';
+                const label = document.createElement('span');
+                label.textContent = name;
+                const quantity = document.createElement('strong');
+                quantity.className = 'shrink-0 text-indigo-700 dark:text-indigo-300';
+                quantity.textContent = ((Number(amount) * view.servings) / 2) + (unit ? ' ' + unit : '');
+                item.append(label, quantity);
+                return item;
+            }));
+        }
+
+        // Cooking calendar. Keys use local calendar dates, with UTC for month arithmetic.
+        function todayKey() {
+            const today = new Date();
+            const year = String(today.getFullYear()).padStart(4, '0');
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            return year + '-' + month + '-' + day;
+        }
+
+        function calendarDate(day) {
+            return new Date(day + 'T00:00:00Z');
+        }
+
+        function dateKey(date) {
+            return date.toISOString().slice(0, 10);
+        }
+
+        function monthKey(day) {
+            return day.slice(0, 7) + '-01';
+        }
+
+        function isCalendarDay(day) {
+            if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+            const date = calendarDate(day);
+            return Number.isFinite(date.valueOf()) && dateKey(date) === day;
+        }
+
+        function calendarEntryKey(day, name) {
+            return calendarKeyPrefix + day + '|' + name;
+        }
+
+        function setCalendarEntry(day, name, cooked) {
+            if (cooked) {
+                if (!cookedRecipesByDay.has(day)) cookedRecipesByDay.set(day, new Set());
+                cookedRecipesByDay.get(day).add(name);
+                return;
+            }
+            const recipesOnDay = cookedRecipesByDay.get(day);
+            recipesOnDay?.delete(name);
+            if (recipesOnDay?.size === 0) cookedRecipesByDay.delete(day);
+        }
+
+        function syncCalendarEntry(key) {
+            if (!key?.startsWith(calendarKeyPrefix)) return;
+            const [day, name] = key.slice(calendarKeyPrefix.length).split('|');
+            if (!isCalendarDay(day) || !recipesByName.has(name) || key !== calendarEntryKey(day, name)) return;
+            setCalendarEntry(day, name, localStorage.getItem(key) === '1');
+        }
+
+        function storeCalendarEntry(day, name, cooked) {
+            const key = calendarEntryKey(day, name);
+            try {
+                if (cooked) localStorage.setItem(key, '1');
+                else localStorage.removeItem(key);
+                if (localStorage.getItem(key) !== (cooked ? '1' : null)) return false;
+            } catch {
+                return false;
+            }
+            setCalendarEntry(day, name, cooked);
+            return true;
+        }
+
+        function refreshCalendarViews() {
+            if (view.id === 'screen-calendar') renderCalendar();
+            if (view.id === 'screen-recipe') renderCalendarForm();
+        }
+
+        function renderCalendarForm() {
+            const dateInput = byId('recipe-cooked-date');
+            const alreadyCooked = cookedRecipesByDay.get(dateInput.value)?.has(view.recipe.name);
+            const addButton = byId('log-recipe-button');
+            addButton.disabled = Boolean(alreadyCooked);
+            addButton.textContent = alreadyCooked ? 'On Calendar' : 'Add to Calendar';
+            byId('open-cooked-day').hidden = !alreadyCooked;
+            byId('recipe-calendar-status').textContent = alreadyCooked ? 'Logged for this day.' : '';
+            dateInput.removeAttribute('aria-invalid');
+        }
+
+        byId('recipe-cooked-date').addEventListener('input', event => {
+            view.cookedDate = event.target.value;
+            renderCalendarForm();
+        });
+
+        byId('recipe-calendar-form').addEventListener('submit', event => {
+            event.preventDefault();
+            if (view.id !== 'screen-recipe') return;
+            const dateInput = byId('recipe-cooked-date');
+            const day = dateInput.value;
+            dateInput.max = todayKey();
+            if (!isCalendarDay(day) || day > dateInput.max) {
+                byId('recipe-calendar-status').textContent = 'Choose today or an earlier date.';
+                dateInput.setAttribute('aria-invalid', 'true');
+                dateInput.focus();
+                return;
+            }
+            if (!storeCalendarEntry(day, view.recipe.name, true)) {
+                byId('recipe-calendar-status').textContent = 'Could not add the recipe. Browser storage is unavailable.';
+                return;
+            }
+
+            view.cookedDate = day;
+            renderCalendarForm();
+            byId('open-cooked-day').focus({ preventScroll: true });
+        });
+
+        byId('open-cooked-day').addEventListener('click', () => {
+            const day = byId('recipe-cooked-date').value;
+            openCollection('screen-calendar', { month: monthKey(day), day, scroll: 0 });
+            byId('calendar-day-details')?.scrollIntoView({ block: 'nearest' });
+        });
+
+        function moveCalendarMonth(offset) {
+            const month = calendarDate(view.month);
+            month.setUTCMonth(month.getUTCMonth() + offset);
+            const next = dateKey(month);
+            if (!isCalendarDay(next) || next > monthKey(todayKey())) return;
+            view.month = next;
+            view.day = null;
+            renderCalendar();
+        }
+
+        byId('calendar-previous-month').addEventListener('click', () => moveCalendarMonth(-1));
+        byId('calendar-next-month').addEventListener('click', () => moveCalendarMonth(1));
+
+        function renderCalendar() {
+            const today = todayKey();
+            view.month ??= monthKey(today);
+            const month = calendarDate(view.month);
+            byId('calendar-month').textContent = calendarMonthDate.format(month);
+            byId('calendar-previous-month').disabled = view.month === '0001-01-01';
+            byId('calendar-next-month').disabled = view.month >= monthKey(today);
+
+            const weeks = byId('calendar-weeks');
+            const previousFocus = document.activeElement?.dataset.calendarDay;
+            const firstColumn = (month.getUTCDay() + 6) % 7;
+            const last = new Date(month);
+            last.setUTCMonth(last.getUTCMonth() + 1, 0);
+            const weekCount = Math.ceil((firstColumn + last.getUTCDate()) / 7);
+            const date = new Date(month);
+            date.setUTCDate(1 - firstColumn);
+            const monthRows = document.createDocumentFragment();
+
+            for (let weekIndex = 0; weekIndex < weekCount; weekIndex++) {
+                const week = document.createElement('div');
+                week.className = 'grid grid-cols-7 gap-1';
+                let selectedWeek = false;
+                for (let column = 0; column < 7; column++) {
+                    const day = dateKey(date);
+                    if (monthKey(day) === view.month) {
+                        week.append(createCalendarDay(day, date, today));
+                        if (day === view.day) selectedWeek = true;
+                    } else {
+                        const outsideDay = document.createElement('span');
+                        outsideDay.className = 'calendar-day text-gray-400 dark:text-gray-500';
+                        outsideDay.textContent = date.getUTCDate();
+                        outsideDay.setAttribute('aria-hidden', 'true');
+                        week.append(outsideDay);
+                    }
+                    date.setUTCDate(date.getUTCDate() + 1);
+                }
+                monthRows.append(week);
+                if (selectedWeek) monthRows.append(calendarDayDetails(view.day));
+            }
+
+            weeks.replaceChildren(monthRows);
+            if (previousFocus) byId('calendar-day-' + previousFocus)?.focus({ preventScroll: true });
+        }
+
+        function createCalendarDay(day, date, today) {
+            const count = cookedRecipesByDay.get(day)?.size ?? 0;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.id = 'calendar-day-' + day;
+            button.dataset.calendarDay = day;
+            button.className = 'calendar-day';
+            button.setAttribute('aria-label', calendarFullDate.format(date) + ', ' + count + (count === 1 ? ' recipe' : ' recipes'));
+            button.setAttribute('aria-expanded', String(view.day === day));
+            if (view.day === day) button.setAttribute('aria-controls', 'calendar-day-details');
+            if (day === today) button.setAttribute('aria-current', 'date');
+
+            const number = document.createElement('span');
+            number.textContent = date.getUTCDate();
+            const markers = document.createElement('span');
+            markers.className = 'flex h-3 items-center justify-center gap-0.5 text-[9px] font-extrabold text-indigo-700 dark:text-indigo-300';
+            markers.setAttribute('aria-hidden', 'true');
+            if (count > 3) {
+                markers.textContent = count;
+            } else {
+                for (let index = 0; index < count; index++) {
+                    const dot = document.createElement('span');
+                    dot.className = 'h-1 w-1 rounded-full bg-indigo-600 dark:bg-indigo-300';
+                    markers.append(dot);
+                }
+            }
+            button.append(number, markers);
+            button.addEventListener('click', () => {
+                view.day = view.day === day ? null : day;
+                renderCalendar();
+                byId('calendar-day-' + day).focus({ preventScroll: true });
+                byId('calendar-day-details')?.scrollIntoView({ block: 'nearest' });
+            });
+            return button;
+        }
+
+        function calendarDayDetails(day) {
+            const panel = document.createElement('section');
+            panel.id = 'calendar-day-details';
+            panel.className = 'rounded-xl bg-indigo-50 dark:bg-gray-800 p-2.5 mb-2';
+            panel.setAttribute('aria-labelledby', 'calendar-day-heading');
+            const heading = document.createElement('h4');
+            heading.id = 'calendar-day-heading';
+            heading.className = 'px-1 mb-2 text-xs font-extrabold text-indigo-800 dark:text-indigo-200';
+            heading.textContent = calendarFullDate.format(calendarDate(day));
+
+            const list = document.createElement('ul');
+            list.className = 'space-y-1.5';
+            for (const name of cookedRecipesByDay.get(day) ?? []) {
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-700';
+                remove.textContent = 'Remove';
+                remove.setAttribute('aria-label', 'Remove ' + name + ' from Calendar');
+                remove.addEventListener('click', () => {
+                    if (!storeCalendarEntry(day, name, false)) {
+                        showToast('Could not remove the recipe.');
+                        return;
+                    }
+                    renderCalendar();
+                    byId('calendar-day-' + day).focus({ preventScroll: true });
+                    showToast('Recipe removed from Calendar.');
+                });
+                list.append(recipeRow(recipesByName.get(name), remove));
+            }
+            if (!list.children.length) list.append(emptyList('No recipes logged for this day.'));
+            panel.append(heading, list);
+            return panel;
+        }
+    </script>
+</body>
+
+</html>
